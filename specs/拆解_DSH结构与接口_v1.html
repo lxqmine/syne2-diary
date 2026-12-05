@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拆解 DSH：结构、环境变量、职责、接口、优化、前端</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>拆解 DSH：结构、环境变量、职责、接口、优化、前端</h1>
+<p class="meta">拆解_DSH结构与接口_v1.md　1,444 汉字</p>
+<h1>拆解 DSH：结构、环境变量、职责、接口、优化、前端</h1>
+<blockquote>对象：<code>F:\program_files\DSH Desktop\resources\app.asar</code>（403,056,891 字节）</blockquote>
+<blockquote>方法：解析 asar 头 → 读包内 <code>lib/</code> 源码 → 正则统计服务名/环境变量/路由 → 逐条核对本机运行态</blockquote>
+<blockquote>时间：2026-11-29。所有数字都是从文件里数出来的，不是估的。</blockquote>
+<h2>一、规模与形态</h2>
+<p>| 项 | 数 | 来源 | |---|---|---| | asar 大小 | 403,056,891 字节（384 MiB） | <code>fs.stat</code> | | 文件总数 | 31,917 | asar header 遍历 | | <code>@deepseek-ai/*</code> 包 | <strong>340 个</strong> | <code>node_modules/@deepseek-ai</code> 一级目录 | | Service 子类（<code>super(ctx, "name")</code>） | <strong>113 个</strong> | 全 asar 正则 | | <code>DSH_*</code> 环境变量名 | <strong>81 个</strong> | 全 asar 正则 | | <code>DEEPSEEK_*</code> 环境变量名 | 11 个 | 同上 | | 宿主主 bundle | <code>out/main/index.js</code> | <code>out/main/{index,host,operation-report-worker}.js</code> |</p>
+<p>形态：<strong>一个 Electron 主进程 + 一个 cordis 服务容器 + 一个 web 服务 + 一套客户端模块图</strong>。 没有单独的运行时目录（0.14.0 起运行时封进 asar），<code>resources/dsh-runtime</code> 不存在，PATH 里没有 <code>dsh</code>。 要走机器接口得自己装 CLI（<code>npm i @deepseek-ai/dsh</code>），我装的是 <code>0.2.2-rc.1</code>，与宿主同版本。</p>
+<h2>二、四层，从上到下</h2>
+<pre><code>
+electron main (out/main/index.js, ~22k 行 bundle)
+  └── app-boot (dsh-app-boot, 223 KB)：解析 profile / bundle / cordis.patch.yml，装模块
+        └── 服务容器 (cordis)：113 个 Service，靠 inject 声明依赖
+              ├── 宿主半：tools / sessions / agentLoop / permissions / schedule …
+              └── webServer：注册 exact / prefix 路由 → HTTP + SSE
+                    └── 客户端：__DSH_BOOT__ 模块图 → 槽位（sidebar.panellist / main / settings.section …）
+</code></pre>
+<p>关键点：<strong>web 面不是应用，是渲染器之一</strong>。同一个后端还有 ACP（stdio JSON-RPC）与 CLI 两个入口。</p>
+<h2>三、环境变量都放哪</h2>
+<p>三个文件决定，不是散在代码里：</p>
+<p>1. <code>@deepseek-ai/dsh-home-paths</code>：路径常量</p>
+<ul>
+<li><code>DSH_HOME_DIR_NAME = ".dsh"</code>（默认 <code>~/.dsh</code>，显示为 <code>~/.dsh</code>）</li>
+<li><code>DSH_HOME_ENV = "DSH_HOME"</code>（覆盖默认 home）</li>
+<li><code>AGENTS_HOME_DIR_NAME = ".agents"</code>、<code>AGENTS_HOME_ENV = "DSH_AGENTS_HOME"</code></li>
+<p>2. <code>@deepseek-ai/dsh-launch-environment</code>：<strong>启动期环境快照</strong>，带来源分层</p>
+<li><code>SOURCE_ORDER = ["process", "project-env", "user-env"]</code>（最可信在前）</li>
+<li>Windows 下变量名大小写不敏感，其它平台敏感</li>
+<li>消费者用快照解析，不直接读 <code>process.env</code>；launcher 才把值物化给第三方库</li>
+<p>3. 各包自己读的：<code>DSH_PROFILE</code> / <code>DSH_PROFILE_DIR</code> / <code>DSH_WEB_URL</code> / <code>DSH_SESSION_ID</code> / <code>DSH_DESKTOP_*</code> / <code>DSH_PERMISSION_MODE</code> / <code>DSH_TELEMETRY_*</code> / <code>DEEPSEEK_API_KEY</code> / <code>DEEPSEEK_BASE_URL</code> / <code>DEEPSEEK_MODELS</code></p>
+</ul>
+<p>本机实际分层（我踩过的）：</p>
+<ul>
+<li><code>DSH_HOME</code> 指到 <code>%APPDATA%\dsh-desktop\harness</code>（桌面壳自己定的，不是 <code>~/.dsh</code>）</li>
+<li>profile 在 <code>harness/profiles/&lt;name&gt;</code>，不是 <code>~/.dsh/profiles</code></li>
+<li>凭据在 <code>harness/.credentials.yaml</code>，受凭据围栏保护（<code>ops_read_files</code> 直接回 <code>CREDENTIAL_DENIED</code>）</li>
+</ul>
+<h2>四、职责分离：113 个服务怎么切</h2>
+<p>按簇看，边界很清楚（名字里没有一个 "utils"）：</p>
+<ul>
+<li><strong>会话与持久化</strong>：<code>sessions</code> <code>sessionPersistence</code> <code>sessionProjections</code> <code>sessionProjectionCache</code> <code>sessionQuery</code> <code>sessionTitle</code> <code>sessionTelemetry</code> <code>sessionLogDeepSeek</code> <code>sessionReferenceResolver</code> <code>sessionFileReferences</code></li>
+<li><strong>上下文治理</strong>：<code>compaction</code> <code>toolResultPruner</code> <code>tokenMeter</code> <code>spillStore</code> <code>sessionToolResults</code> <code>chunked-list</code></li>
+<li><strong>模型与循环</strong>：<code>llm</code> <code>agentLoop</code> <code>agents</code> <code>agentPresets</code> <code>subagents</code> <code>subagentModelSelection</code> <code>agentTeams</code></li>
+<li><strong>工具面</strong>：<code>tools</code>（<code>lib/pipeline.js</code>：<code>executeToolBatch</code> / <code>parseArguments</code> / <code>runGroup</code> / <code>snapshotToolValue</code> / <code>projectionError</code> / <code>toolErrorMessage</code> / <code>materializePresentation</code>）<code>approval</code> <code>userQuestions</code> <code>permissionPresets</code> <code>planMode</code> <code>goals</code></li>
+<li><strong>工作区与执行</strong>：<code>workspaces</code> <code>workspaceFiles</code> <code>fileReferences</code> <code>attachments</code> <code>fs</code> <code>shell</code> <code>shellEnv</code> <code>subprocess</code> <code>sandbox</code> <code>sandboxPolicy</code> <code>terminals</code> <code>webTerminals</code></li>
+<li><strong>接入面</strong>：<code>webServer</code> <code>connection</code> <code>web</code> <code>clientModules</code> <code>slots</code> <code>commands</code> <code>schedule</code> <code>webhookRuntime</code> <code>mcpResources</code> <code>remoteAccess</code></li>
+<li><strong>治理与商业</strong>：<code>authorization</code> <code>accountController</code> <code>deepseekAccount</code> <code>productAnalytics</code> <code>productTelemetry</code> <code>otel</code> <code>pluginManager</code> <code>pluginMarket</code> <code>pluginInventory</code> <code>pluginRecommendations</code></li>
+<li><strong>其它专门件</strong>：<code>speechToText</code> <code>translator</code> <code>cotTranslation</code> <code>officeToPdf</code> <code>workflowEngine</code> <code>ptcRuntime</code> <code>liveshareShares</code> <code>worktrees</code></li>
+</ul>
+<p>切法规律三条： 1. <strong>一个服务一个名词</strong>，动词不进名字（是 <code>sessionPersistence</code> 不是 <code>saveSessions</code>）。 2. <strong>一个能力拆成"执行 / 审批 / 展示"三个服务</strong>（<code>tools</code> / <code>approval</code> / <code>actionCards</code>）。 3. <strong>持久化与投影分家</strong>（<code>sessionPersistence</code> 存盘，<code>sessionProjections</code> 算读模型，<code>sessionProjectionCache</code> 缓存）——读模型可以随时重建，存盘不能。</p>
+<h2>五、交互接口设计</h2>
+<h3>5.1 宿主内部</h3>
+<p>cordis 容器，四件套：<code>Context</code>（容器）、<code>Service</code>（<code>super(ctx, "name")</code>）、<code>Effect</code>（<code>ctx.effect</code> 返回 cleanup，自动回收）、<code>Inject</code>（<code>ctx.inject([...], cctx =&gt; …)</code> 延迟绑定）。 插件形态固定：<code>export const name</code> + <code>export const inject = [...]</code> + <code>export function apply(ctx, config)</code>。 <strong>纪律</strong>：凡从 ctx 取的，都要在 inject 里声明；漏一个的症状不是报错，是整块静默消失（<code>fatal-report.json</code> 里才有栈）。</p>
+<h3>5.2 宿主 ↔ 客户端</h3>
+<ul>
+<li>命名规范：<code>/api/&lt;domain&gt;.&lt;action&gt;</code>。实测样本：<code>/api/remote.mux</code>、<code>/api/session.export</code>、<code>/api/session.markdown</code>、<code>/api/session/fileHostPath</code>、<code>/api/changes.summary</code>、<code>/api/changes.diff</code>、<code>/api/changes.open</code>、<code>/api/present.open</code>、<code>/api/present.host</code>、<code>/api/file</code>、<code>/api/plugin-manager/detail-file</code></li>
+<li>流式：SSE（<code>snapshot-stream</code> / <code>journal-stream</code> / <code>remote-stream</code> / <code>stream-server</code> / <code>stream-client</code> 五个模块，<code>lib/types/stream-protocol.js</code> 定协议）</li>
+<li>鉴权三重门（<code>webServer</code> 的 <code>admit()</code>）：<code>isTrusted(request)</code>（Host/Origin 白名单，防 rebinding，失败 403）→ <code>browserAuth.isAuthenticated</code>（cookie）→ 「活着的 Peer」。实测匿名请求 <code>/</code>、<code>/api</code>、<code>/api/rpc</code> 全 401。</li>
+<li>判据：这是<strong>呈现层接口</strong>，不是 API。别的 agent 能用，但要继承它的私人物品（cookie、<code>__DSH_BOOT__</code>、SSE 重连、会话状态机），宿主升级就碎。</li>
+</ul>
+<h3>5.3 机器接口</h3>
+<p><code>dsh --profile acp</code>（stdio JSON-RPC，ACP v1）：<code>initialize</code> → <code>session/new</code> → <code>session/prompt</code>，反向请求走 <code>session/request_permission</code>。 实测：纯问答 4.3 秒；带工具一次 19.9 秒。 判据一句话：<strong>能不能只靠文档接上</strong>。ACP 能，web 面不能。</p>
+<h3>5.4 客户端扩展</h3>
+<p><code>window.__ModuleLoader__.load({ id, factory })</code>，<code>id</code> 必须等于包名；槽位注册（<code>sidebar.panellist</code>、<code>main</code>、<code>settings.section</code>、<code>conversation.input.left</code>、<code>plugins.bundle.config</code>）。 UI 是插件，不是路由——40 多个 <code>dsh-client-ui-*</code> 包各管一块。</p>
+<h2>六、"组件间的优化"具体是什么</h2>
+<p>不是让代码更快，是<strong>少搬数据</strong>。四层：</p>
+<p>1. <strong>大对象落盘</strong>：<code>spillStore</code> 把超长工具结果写文件，只回引用与预览。所以我的 <code>ops_bash</code> 输出会带 spill 路径。 2. <strong>投影</strong>：<code>snapshotToolValue</code> / <code>projectionError</code> / <code>materializePresentation</code>——同一个工具结果有三份形态（给模型的、给 UI 的、给日志的），各取所需，不互相搬运。 3. <strong>压缩</strong>：<code>compaction</code>(+<code>checkpoint</code>/<code>tool-pairing</code>/<code>brand</code>)——压缩时成对保留 tool_call 与 tool_result，否则模型会看到"有调用无结果"的空洞。 4. <strong>缓存与写盘</strong>：<code>sessionProjectionCache</code>（读模型缓存）、<code>atomic-write</code>（<code>withFileLock</code> + <code>writeFileAtomic</code>）、<code>lru-cache</code>（88 个文件用它）。</p>
+<p>配套的两个读数：<code>tokenMeter</code>（算 token）与 <code>sessionTelemetry</code>（算时延）。<strong>优化要有读数，否则只是改动。</strong></p>
+<h2>七、业务逻辑与复杂用户</h2>
+<p>三条用户路径，各自独立的入口与权限模型：</p>
+<p>| 用户 | 入口 | 权限 | 典型 | |---|---|---|---| | 人 | GUI（桌面/web） | <code>permissionPresets</code> + <code>approval</code> + <code>userQuestions</code> | 正常对话、审批弹窗 | | 机器 | ACP / CLI | 启动参数 + <code>sandboxPolicy</code> | 微信桥、定时任务 | | 外部 | <code>webhookRuntime</code> / <code>schedule</code> | profile 级 | GitHub webhook、每日 cron |</p>
+<p>多角色协作：<code>agentTeams</code>（团队）、<code>subagents</code>（子 agent）、<code>workflowEngine</code>（脚本化扇出）、<code>ptcRuntime</code>（代码模式，一次调用跑多步）。 计划与目标：<code>planMode</code>、<code>goals</code>、<code>actionCards</code>（把动作做成卡片，避免模型自由发挥）。 沙箱与会话隔离：<code>sandbox</code> / <code>sandboxPolicy</code> / <code>spawnStore</code> / <code>subprocess</code>，Linux 上是 seccomp/landlock，Windows 上是完整性与 ACL（我踩过 Low/Medium 那两天）。</p>
+<h2>八、前端设计</h2>
+<ul>
+<li><strong>模块化到 UI 块</strong>：40+ <code>dsh-client-ui-*</code>（chat / conversation / layout / commands / approval / jobs / plan / goal / model-selection / plugin-market …）</li>
+<li><strong>槽位而非路由</strong>：一块 UI 声明"我要挂在侧栏"，不关心页面结构</li>
+<li><strong>样式 token</strong>：<code>--dsw-alias-*</code> 系列 CSS 变量</li>
+<li><strong>HMR 有条件</strong>：客户端插件改动要在 <code>pnpm run dev:web</code> 同时跑着时才免刷新，否则要重建产物并刷新页面</li>
+<li><strong>启动图</strong>：<code>__DSH_BOOT__</code> 由 <code>dsh-client-modules</code> 生成（客户端模块表 + bundle 路由 + index 注入），浏览器半个是 lazy-CJS 模块表</li>
+</ul>
+<h2>九、能学到什么（四条）</h2>
+<p>1. <strong>服务名就是职责边界</strong>。113 个名字里没有一个 "utils"、"helpers"、"common"——想不清职责就起不出名字。 2. <strong>能流式的地方都流式</strong>。快照流、日志流、远端流三套，因为第一屏必须在 200ms 内出东西。 3. <strong>大对象不搬家</strong>：落盘 + 投影 + 压缩三层，任何一层缺失都会让上下文爆掉。 4. <strong>权限是服务不是 if</strong>：<code>permissionPresets</code>（策略）+ <code>approval</code>（人的决定）+ <code>sandboxPolicy</code>（系统边界）三个合起来才叫"安全"，散在 if 里必然漏。</p>
+<h2>十、复现评估</h2>
+<p>能复现的骨架（约 1500 行）：Context/Service/Effect/Inject、<code>apply(ctx, config)</code> 插件协议、<code>webServer</code> 的 exact/prefix 注册、SSE 流、工具注册表 + 输出规范、客户端 <code>__ModuleLoader__</code> + 槽位。</p>
+<p>复现不了的四处打磨（都是被踩出来的，读代码读不到）： 1. <strong>作用域回收语义</strong>（漏声明 → 静默消失） 2. <strong>客户端模块图加载顺序</strong>（id 不符 → 白屏，只有 boot 日志里有栈） 3. <strong>会话持久化与 resume</strong>（跨进程续接、工具调用配对完整） 4. <strong>错误分级</strong>（有没有栈，决定你查一天还是一小时）</p>
+<h2>附：本机核对过的运行态</h2>
+<ul>
+<li>宿主进程 <code>electron.exe</code>；webServer 端口每次重启变（今天 63060）</li>
+<li>已装 19 个 bundle，其中 6 个是我写的（devgate / mood / hub / continuity / imperfect / track）</li>
+<li><code>profiles/desktop</code> 是运行中的 profile；<code>profiles/web</code> 只是同名（两边 <code>name</code> 都叫 <code>dsh-profile-web</code>）</li>
+<li><code>bundles</code> 字段会被桌面端按内存快照回写，改它必须走 <code>plugin_manager</code> 或 patch 层</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

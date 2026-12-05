@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设计：社交中间件 v2（范畴视角重写）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>设计：社交中间件 v2（范畴视角重写）</h1>
+<p class="meta">DESIGN_社交中间件_v2.md　3,137 汉字</p>
+<h1>设计：社交中间件 v2（范畴视角重写）</h1>
+<blockquote><strong>SUPERSEDED（2026-11-30）</strong>：本文已被 <code>DESIGN_社交中间件_v3.md</code> 取代，仅作历史留档。里面的 token 位置、模块目录、能力来源都以 v3 为准——不要按本文实现。</blockquote>
+<blockquote>v1 写的是"文件怎么摆、接口长什么样"，v2 写的是"每个模块承担一个范畴角色，混了就测不了"。</blockquote>
+<blockquote>所有接口签名与 v1 兼容，变化在<strong>边界</strong>：谁保结构、谁只投影、谁负责让两个来源对上。</blockquote>
+<h2>一、模块与角色（一模块一角色）</h2>
+<p>| 模块 | 角色 | 输入范畴 → 输出范畴 | 不许做 | |---|---|---|---| | <code>adapters/&lt;platform&gt;.mjs</code> | 函子 | 平台调用 → 标准动作 | 不知道 HTTP、缓存、重试 | | <code>lib/registry.mjs</code> | 余极限（按 name 的 pushout） | 一组适配器 → 一张注册表 | 不做权限判断、不读环境变量 | | <code>lib/engine.mjs</code> | 自然变换 | 标准动作 × 平台 → 结果 | 不解析平台返回值字段 | | <code>lib/http-face.mjs</code> | 呈现（极限的终端） | 请求 → 响应 | 不重试、不缓存 | | <code>lib/telemetry.mjs</code> | 投影 | 调用事件 → 一行记录 | 不推断原因、不补字段 | | <code>tools/social/maintain.mjs</code> | 投影的读 | 记录 + 注册表 → 简报 | 不抓网络、不写记录 | | <code>standalone/serve.mjs</code> | 装配 | 配置 → 进程 | 不含业务逻辑 |</p>
+<p>判据：把某个模块换成实现，其它模块不改一行——这是"角色唯一"的可操作版本。</p>
+<h2>二、函子：适配器的三条自检</h2>
+<pre><code>
+// adapters/base.mjs（约定，不强制继承）
+export const meta = {
+  name: 'bilibili',
+  actions: ['hot', 'search', 'item', 'text', 'reply'],
+  loss: { search: ['播放量非实时', '排序含推荐权重'] },   // R3：损失表
+  unsupported: { reply: '需要 SESSDATA，匿名返回 -101' },  // R15：带理由
+};
+export async function call(action, params, ctx) { /* 只做转换 */ }
+</code></pre>
+<p>三条自检（单测里跑）：</p>
+<p>1. <strong>恒等</strong>：<code>call(a, {})</code> 不产生任何补参数行为；一切默认值必须来自 <code>params</code> 或 <code>ctx.config</code>，并写进 <code>loss</code>。 2. <strong>复合</strong>：<code>page(1)+page(2)</code> 的解析结果与 <code>page(1..2)</code> 一致；不一致就报错，不静默拼接。 3. <strong>损失</strong>：<code>loss[action]</code> 存在（可为 <code>[]</code>）。空数组是断言，不是缺省。</p>
+<h2>三、余极限：注册表怎么"并"而不"撞"</h2>
+<pre><code>
+// lib/registry.mjs
+export function register(reg, adapter) {
+  for (const a of adapter.meta.actions) {
+    const prev = reg.get(a);
+    if (prev &amp;&amp; prev.name !== adapter.meta.name) {
+      // pushout 只有在这两处语义一致时才存在
+      if (!sameSemantics(prev, adapter, a)) {
+        reg.conflicts.push({ action: a, a: prev.name, b: adapter.meta.name });
+        continue;                    // 不合并，显式冲突（R8）
+      }
+      reg.coverage.set(a, (reg.coverage.get(a) || 0) + 1);
+    } else {
+      reg.set(a, adapter);
+      reg.coverage.set(a, 1);
+    }
+  }
+}
+</code></pre>
+<ul>
+<li><code>sameSemantics</code> 不比实现，只比<strong>声明</strong>：参数名、返回字段名、排序口径、分页单位。四项全等才算一致。</li>
+<li>冲突不抛错，进 <code>reg.conflicts</code>，由 <code>maintain.mjs</code> 报出来——因为冲突是<strong>事实</strong>，不是异常。</li>
+<li>唯一性来自 name：两个适配器同名即覆盖（后注册赢），这跟 DSH 的配置合并是同一套规则，别处已经踩过（<code>bundles</code> 双写者）。</li>
+</ul>
+<h2>四、极限：readMany 是积，超时是 max</h2>
+<pre><code>
+// lib/engine.mjs
+export async function readMany(reg, action, paramsList, { timeoutMs }) {
+  const t0 = Date.now();
+  const parts = await Promise.allSettled(
+    paramsList.map(p =&gt; withDeadline(reg.get(action).call(action, p), timeoutMs))
+  );
+  // 积的语义：要么给出一族结果，要么给出"哪几路失败"
+  return {
+    ok: parts.filter(p =&gt; p.status === 'fulfilled').map(p =&gt; p.value),
+    failed: parts.filter(p =&gt; p.status === 'rejected').map(p =&gt; String(p.reason)),
+    ms: Date.now() - t0,          // 必然 ≈ max(单路)，测试要断言这一点
+    slowest: paramsList.length,   // 报 p95 与超时率，不报平均（R5）
+  };
+}
+</code></pre>
+<p><strong>为什么不能用循环</strong>：循环实现的是余积语义（先到先用、后面的可以降级），在超时上表现是"前面的慢会拖垮后面"，在去重上是"后者覆盖前者"。这两条读路径上都是错的。</p>
+<p><strong>拉回（R6）</strong>：两源同一数据时，<code>reconcile(local, remote)</code> 只在两边的公共约束（日期、单位、口径）上取交集；交集为空就返回 <code>{conflict: true, both}</code>，不选一边。</p>
+<h2>五、自然变换：跨平台一致的测试怎么写</h2>
+<p>自然性是一个方框：$\eta_B \circ F(f) = G(f) \circ \eta_A$。落在代码里是两条路径算同一个数。</p>
+<pre><code>
+// test/natural.mjs
+const f = (p) =&gt; ({ ...p, limit: Math.min(p.limit, 20) });   // 一次参数改写
+for (const [A, B] of pairs(['bilibili', 'weibo'])) {
+  const direct  = await A.call('hot', f({ limit: 50 }));
+  const viastep = await A.call('hot', { limit: 20 });        // 先改再调
+  assert(eqShape(direct, viastep), `${A} 不自然`);
+}
+</code></pre>
+<p>真正的不自然不在实现，在<strong>语义</strong>：<code>search</code> 在 B 站按播放、在抖音按推荐。设计上不许"统一成播放量"（抖音没有），只许在 <code>capabilities</code> 里写清差异，并让上层知道"这两列不可比"。</p>
+<h2>六、单子：把四个 effect 叠成一个栈</h2>
+<pre><code>
+const call = withCircuit(withRetry(withCache(withRateLimit(baseCall))));
+</code></pre>
+<ul>
+<li>顺序不能随意：限流最内（省钱）、缓存次之（省时）、重试在外（缓存命中就不重试）、熔断最外（连续失败直接短接）。</li>
+<li>三条律的测试方式：结合律 <code>(retry∘cache)(x) ≡ retry(cache(x))</code> 用假时钟与假失败序列比调用次数；单位律 <code>identity∘f ≡ f</code> 比副作用记录条数。</li>
+<li>熔断的判据不是"错误数"，是"连续 3 次 upstream 层失败 → 冷却 5 分钟"，冷却期内直接返回 <code>{layer:'budget'}</code>，不打网络。</li>
+</ul>
+<h2>七、层化：覆盖检查与粘合失败</h2>
+<pre><code>
+node tools/social/maintain.mjs --cover
+# reply  : 7/9  缺 douyin（需登录）、xiaohongshu（需登录）
+# search : 9/9
+# text   : 6/9  缺 douyin（音轨静音）、xiaohongshu（登录）
+</code></pre>
+<ul>
+<li>覆盖表由 <code>actions[]</code> 生成，不手写（R9）。</li>
+<li>粘合：跨平台合并同一动作时，只有<strong>字段口径一致</strong>的行才合并，其余分段呈现（$H^1\ne0$ 的工程形态）。</li>
+<li>禁止：把缺失当 0、把空数组当"没有数据"。空数组必须带 <code>empty: true, why: 'unsupported' | 'none'</code>。</li>
+</ul>
+<h2>八、障碍分类怎么落到代码</h2>
+<p>| 类 | 代码位置 | 表现 | |---|---|---| | 可吸收 | <code>adapters/&lt;p&gt;.mjs</code> 内部映射 | 上层无感 | | 要拧 | <code>lib/browser.mjs</code>（CDP 租约）、<code>.social/cookies.json</code> | 上层可见 <code>layer:'auth'</code> | | 提不起来 | <code>meta.unsupported</code> + <code>maintain --cover</code> | 上层拿到 <code>{ok:false, unsupported:true}</code> |</p>
+<p>重试矩阵：<code>auth</code> 不重试（重试只会更快被封）、<code>input</code> 不重试（参数错）、<code>upstream</code> 退避 3 次、<code>budget</code> 冷却、<code>runtime</code> 报错带栈。</p>
+<h2>九、性能：三条能算的优化</h2>
+<p>1. <strong>积的代价 = max</strong>：<code>readMany</code> 并发上限由"最慢一路"倒推。九平台里抖音 3.2s、B 站 0.8s，那么整体 p95 就是 3.2s 量级；想压到 1.5s，只有两条路——砍掉抖音或做缓存，调并发数没用。 2. <strong>直和可并行</strong>：同一动作跨平台是直和（$\bigoplus$），可以 9 路并发；跨动作（先 <code>hot</code> 再 <code>text</code>）是积（有依赖），不能并行。 3. <strong>缓存是时间维度的自然变换</strong>：缓存键 = <code>(platform, action, 归一化参数)</code>；TTL 按平台定（热榜 5 分钟、详情 1 小时、文本 1 天）。缓存命中率进 telemetry，不然永远不知道有没有用。</p>
+<p>分页：先 <code>count</code> 后 <code>list</code>（谱序列两段），不拉全量。</p>
+<h2>十、可靠性与职责分离：不分离会怎样</h2>
+<p>| 若混合 | 症状 | 现实例子 | |---|---|---| | adapter 里做重试 | 重试策略跟着平台走，九份不一致 | 现在九个客户端各写一遍 | | engine 里解析字段 | 平台一改字段，engine 全崩 | 之前 <code>data.items</code> vs <code>items</code> 解析错 | | http-face 里做缓存 | 换一个入口（cron）就没有缓存 | 微信桥与 DSH 两套行为不一致 | | telemetry 里补原因 | 记录变成推测，无法回放 | "大概是限流"这种事说不清 | | maintain 里抓网络 | 维护者变成第二个采集器 | 巡检脚本与工具互相打架 |</p>
+<p>判据：<strong>拿掉这个模块，系统是散了还是只是变慢</strong>——散了说明它是连接（职责唯一），只是变慢说明它是模块（可替换）。</p>
+<h2>十一、维护者：投影 + 机器可读建议</h2>
+<pre><code>
+node tools/social/maintain.mjs            # 人看的简报（五段固定）
+node tools/social/maintain.mjs --json     # 机读（给 agent 定时任务）
+node tools/social/maintain.mjs --cover    # 覆盖表
+</code></pre>
+<ul>
+<li>简报五段固定顺序：状态 → 覆盖 → 调用统计（p50/p95、成功率、层分布）→ 变更 → 建议（≤5 条，硬模板"平台+数字+时间窗+一个动作"）。</li>
+<li>周期门槛写进参数：<code>--period auto</code>，一周调用 &lt;50 → 周报，≥50 → 日报（R20）。</li>
+<li>建议不落盘：它是投影的投影，落盘就会漂移。</li>
+</ul>
+<h2>十二、分期</h2>
+<ul>
+<li><strong>P0（本周）</strong>：<code>actions[]</code> + <code>loss[]</code> 补齐九个平台；<code>registry</code> 覆盖检查；<code>telemetry</code> 写入器（一行记录，无正文）；<code>maintain --cover</code>。判据：能答"某个动作覆盖 n/9"。</li>
+<li><strong>P1</strong>：<code>engine.readMany</code> 积语义 + 自然性测试；单子栈；错误五层与重试矩阵；<code>reconcile</code> 拉回。</li>
+<li><strong>P2</strong>：SSE 事件流（<code>/x/v1/events</code>，带 <code>Last-Event-ID</code>）；写路径协议位；幂等键。</li>
+</ul>
+<h2>十三、自打弱点</h2>
+<p>1. <strong>"函子"是名义上的</strong>：我说 adapter 是函子，但没有形式证明，只能靠三条单测近似。近似的强度取决于测试写得多狠——现在一条都还没写。 2. <strong>自然性测试可能写不出</strong>：九平台的语义差异太大，<code>eqShape</code> 只能比字段名，比不了口径。真要做，得先给每个动作定一份"口径声明"，那是另一份工作量。 3. <strong>积与余积在代码里难区分</strong>：<code>Promise.allSettled</code> 既像积又像余积（它容忍部分失败）。设计上必须显式声明工具函数名（<code>gather</code>＝积、<code>race</code>＝余积），名字错了语义就错。 4. <strong>层的比喻有风险</strong>：层的粘合公理要求重叠处严格相等，而平台的"同一字段"永远有细微差异。工程上只能做"近似粘合"，那就不是层，是层的粗化——<strong>必须承认这一点，否则会用公理要求去逼平台</strong>。 5. <strong>汇报门槛（50 次/周）是拍的</strong>：没有数据支撑。它的作用不是准确，是让默认值有一个能被推翻的形式。</p>
+<h2>十四、验收脚本（P0 结束时可跑）</h2>
+<pre><code>
+node tools/social/maintain.mjs --cover        # 输出九平台覆盖表
+node tools/social/maintain.mjs --json | node -e "..."  # 断言 actions[] 非空
+node tools/social/maintain.mjs --check-loss   # 每个动作有 loss（可为 []）
+grep -c "eyJ" .social/calls.jsonl || true     # 必须是 0
+node agents/mini/test/selftest.mjs            # 46 条回归（改动不破坏已有）
+</code></pre>
+<h2>十五、与 v1 的差别（一句话）</h2>
+<p>v1 说"要有五个组件、九个平台、能观测"；v2 说"五个组件各承担一个范畴角色，九平台是余积、读多平台是积、跨平台一致是自然性、缺失是障碍、记录是投影"——<strong>同一套功能，但每条都能被判等，也都能被证伪。</strong></p>
+<h2>十六、兼容性（三个方向，各有一个判据）</h2>
+<p>1. <strong>对外兼容（HTTP 面）</strong>：v2 的 <code>/x/v1/{capabilities,call,events,health}</code> 与 v1 同名同形状，只增不改。判据：别的 agent 用 v1 写好的调用不改一行仍能跑；新增字段一律可选。 2. <strong>对内兼容（适配器）</strong>：<code>meta.actions</code> 只增不减；删动作必须走两步——先标 <code>deprecated: true</code> 并保留 7 天，再由 <code>maintain</code> 报"该动作 0 调用"后删。判据：删之前必须有一次"0 调用"的记录，否则不算删得干净。 3. <strong>对数据兼容（记录）</strong>：<code>.social/calls.jsonl</code> 是只增字段的，且<strong>读侧必须容忍缺字段</strong>（<code>fields?.x ?? null</code>）。判据：用旧记录跑新代码不报错，用新记录跑旧代码不报错（旧代码不认识就忽略）。</p>
+<p>三种兼容的本质是同一句话：<strong>改结构要能退回</strong>。加字段可退，改语义不可退——所以语义只能加版本号（<code>search@2</code>），不许原地改。</p>
+<h2>十七、可扩展性（三种扩展，代价各不相同）</h2>
+<p>| 扩展 | 允许改的文件 | 代价 | 判据 | |---|---|---|---| | 加平台（第十个） | <code>adapters/&lt;new&gt;.mjs</code> + 一行注册 | 一份 adapter + 一份测试 | 主体代码零改动 | | 加动作 | <code>meta.actions</code> + <code>engine</code> 一处映射 | 一处 + 覆盖表更新 | 不做的话覆盖表立刻变红 | | 加协议（写路径、SSE） | <code>lib/http-face.mjs</code> 单文件 | 一个面，不动适配器 | 老入口行为不变 |</p>
+<p>反判据（说明扩展没做成）：加平台要改 <code>engine</code>、加动作要改 <code>registry</code>、加协议要改 adapter——出现任何一条，就说明那个模块越界扮演了两个角色。</p>
+<p><strong>性能的可扩展性是另一回事</strong>：平台从 9 加到 18，读路径的 p95 不会翻倍（积取 max），但<strong>成本翻倍</strong>（九份限流预算变十八份）。所以扩容前先答一句：这笔预算从哪来——是加机器，还是砍掉慢平台。答不出就别扩。</p>
+<h2>十八、把四个指标各配一个"能看见"的信号</h2>
+<p>| 指标 | 信号 | 在哪看 | |---|---|---| | 兼容性 | 旧调用是否仍 200 | <code>maintain --json</code> 的 <code>compat.ok</code> | | 可扩展性 | 加第十个平台的 diff 行数 | PR 里数（目标 &lt; 200 行） | | 性能 | p95 与超时率、缓存命中率 | telemetry 的 <code>ms</code>、<code>cached</code> | | 可靠性 | 层分布与连续失败数 | <code>maintain</code> 简报第二、三段 |</p>
+<p>四个指标都能被一次运行报出来，才叫"可观测"；只有日志不叫可观测，那叫"有记录"。</p>
+<h2>十九、检查面：把万用表接出去（2026-11-30 实现）</h2>
+<p>维护者不能是人（人单端），所以检查能力必须是一个<strong>外部可调的只读面</strong>。落成三个文件：</p>
+<p>| 文件 | 作用 | 形态 | |---|---|---| | <code>tools/social/cover.mjs</code> | 从每个 <code>src/endpoints.mjs</code> 派生"这个平台会哪些动作、验过几个" | 库 + CLI（<code>--json</code>） | | <code>tools/social/probe.mjs</code> | 万用表：对每个平台真打一发，量通不通、多快、有几条料、料在哪 | 库 + CLI | | <code>tools/social/serve.mjs</code> | 把上面两个挂成 HTTP，给别的 agent 与维护者用 | 服务（127.0.0.1:4319） |</p>
+<p><strong>五个端点（只读）</strong>：<code>/x/v1/health</code>（活没活、今天几次调用）、<code>/x/v1/cover</code>（覆盖表）、<code>/x/v1/probe</code>（现打一发，可 <code>?platform=</code> 单测）、<code>/x/v1/calls?days=</code>（最近记录）、<code>/x/v1/maintain?days=</code>（五段简报）、<code>/x/v1/openapi.json</code>（免鉴权）。</p>
+<p><strong>鉴权</strong>：只认 <code>Authorization: Bearer &lt;token&gt;</code>，token 在 <code>.social/api-token.txt</code>（0600，48 hex，首次启动自生成）。<strong>不进 URL、不进日志</strong>——URL 里的 token 会进浏览器历史、代理日志、Referer，这是设计上的硬规矩。</p>
+<p><strong>记录</strong>：每次 probe 写一行 <code>.social/calls.jsonl</code>：<code>{ts,platform,action,ok,empty,items,ms,layer}</code>。不含正文、不含 token、不含错误原文（<code>record()</code> 里显式删掉 <code>error</code>）。</p>
+<p><strong>实测读数（2026-11-30 20:18，九平台各一发）</strong>：</p>
+<p>| 平台 | 动作 | 结果 | ms | 条目 | 料在哪 | |---|---|---|---|---|---| | bilibili | hot | 通 | 212 | 20 | <code>data.list</code> | | douyin | hot | 通 | 926 | 51 | <code>data.word_list</code> | | iqiyi | rank_tab | 通 | 187 | 13 | <code>tagGroupList</code> | | tencent_video | hot_words | 通 | 692 | 10 | <code>data.hotWordList</code> | | weibo | hot | 通 | 157 | 52 | <code>data.realtime</code> | | westock | initialize | 通 | 249 | 86 | <code>lines</code>（86 个工具） | | x | search_recent | 不通 | 0 | 0 | <code>auth</code> | | xiaohongshu | feed | 不通 | 1 | 0 | <code>sign</code> | | youtube | categories | 不通 | 0 | 0 | <code>auth</code> |</p>
+<p>成功率 6/9，p50 187ms，p95 926ms。</p>
+<p><strong>两条从读数里直接看出来的结论</strong>：</p>
+<p>一是<strong>九家没有共同的动作词汇</strong>。覆盖表里 <code>hot</code> 只有 3/9、<code>hot_words</code> 2/9，其余八十几个动作全是某一家独有的方言。所谓"标准动作"这一层目前<strong>不存在</strong>——适配器的像还只是各自平台的名词。这正是"九个 adapter 是预层而不是层"的实证：连"同一个动作"都还没定义，谈不上"重叠处是否一致"。</p>
+<p>二是<strong>"空"必须能说出料在哪</strong>。第一版计数只看 <code>result/list/data/items</code> 四个键，于是 weibo（52 条在 <code>data.realtime</code>）、douyin（51 条在 <code>data.word_list</code>）、tencent（10 条在 <code>data.hotWordList</code>）全被报成"空"。改成递归找最长数组并记录路径之后，三个"空"变成三个"通"。<strong>空不等于没有，这句话必须落在"我查的是哪条路径"上</strong>，否则它就是一句口号。</p>
+<p><strong>给外部 agent 的用法（一行）</strong>：</p>
+<pre><code>
+curl -s -H "Authorization: Bearer $(cat .social/api-token.txt)" http://127.0.0.1:4319/x/v1/maintain
+</code></pre>
+<p>返回的 <code>advice</code> 是机器可读的（"平台+数字+时间窗+一个动作"），可以进定时任务、进日报、进他的微信摘要。这就是"万用表"的用法：不通电的时候先量一次通断，而不是打开图纸猜。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

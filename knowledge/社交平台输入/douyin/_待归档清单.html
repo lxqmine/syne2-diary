@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>抖音待归档清单</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/knowledge/">← 知识库</a></div>
+<h1>抖音待归档清单</h1>
+<p class="meta">社交平台输入/douyin/_待归档清单.md　391 汉字</p>
+<h1>抖音待归档清单</h1>
+<blockquote>更新于 2026-12-04 07:20。抖音关卡 9240 已登录，列表<strong>已翻页到全部</strong>（擒牛 126 条／人机教父 128 条／阿宝 57 条）。</blockquote>
+<h2>一、已做完（本次批量）</h2>
+<p><strong>22 条视频已转写并归档</strong>，逐字稿 20 秒一桶、时间顶格、opencc 转简体：</p>
+<ul>
+<li>人机教父：<code>2026-11/</code> 1 条、<code>2026-12/</code> 2 条，共 3 条 → 见 <code>人机教父/INDEX.md</code></li>
+<li>资管阿宝：<code>2026-06</code> 到 <code>2026-11</code> 共 23 条 → 见 <code>资管阿宝/INDEX.md</code></li>
+</ul>
+<p>总结（六节）只写了 3 条：人机教父 daily-002、daily-003，阿宝 daily-023。其余 20 条<strong>原文已在盘、总结标记"待写"</strong>——写总结要读完全文并自己下判断，不是抄标题，所以一条一条来。</p>
+<h2>二、还没做</h2>
+<h3>人机教父：6 条图文（不是视频，没有音轨）</h3>
+<p>| 日期 | 作品 ID | 标题句 | 赞 | 评 | 藏 | | --- | --- | --- | --- | --- | --- | | 2026-12-02 | <code>7714589195046658149</code> | 所有秀存在感找优越的人，内心都是自卑的 | 3144 | 141 | 347 | | 2026-11-30 | <code>7713966615353010810</code> | 功利主义的人最终会不甘的倒在功利金字塔的石板下… | 544 | 17 | 84 | | 其余 4 条 | — | 见 <code>.tmp/dy-renji.json</code> | — | — | — |</p>
+<p>处理方式：图文没有音轨，要么 OCR 图，要么等 <code>aweme/detail</code> 能取到 <code>images[].url_list</code>（今天对两个 id 都是 0 响应）。<strong>没有图就不写总结</strong>。</p>
+<h3>更早的历史（未做）</h3>
+<ul>
+<li>擒牛正哥 126 条里，11-24 之前的还没排；</li>
+<li>人机教父 128 条里，11-26 之前的还没排；</li>
+<li>阿宝 57 条已做完 23 条（06-08 起到 11-29），剩下 34 条是更早的季更视频。</li>
+</ul>
+<p>要不要继续往下排，等我问过再动。</p>
+<h2>三、工具链（已固化，下次直接用）</h2>
+<pre><code>
+node .tmp/dy-audio.mjs &lt;aweme_id&gt;          # 从 aweme/detail 取 play_addr 下 mp4
+python tools/media/v2t.py &lt;mp4&gt; -o &lt;txt&gt; --force-asr --model medium
+</code></pre>
+<ul>
+<li>yt-dlp 的抖音提取器对这批 id 全 <code>403 Forbidden</code>，<strong>别走那条路</strong>；</li>
+<li>一定要带 <code>.social/cookies.json</code> 里的抖音 cookie（<code>v2t.py</code> 已按 URL 自动选平台）；</li>
+<li>whisper 会漂繁体，靠 <code>opencc</code> 的 <code>t2s</code> 转简体，<code>initial_prompt</code> 压不住；</li>
+<li>一条 4 分钟视频：下载约 5 秒、转写约 25 秒。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>每日报告的数据链路（报告 ← 表 ← SQL）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>每日报告的数据链路（报告 ← 表 ← SQL）</h1>
+<p class="meta">报告_数据链路_v1.md　845 汉字</p>
+<h1>每日报告的数据链路（报告 ← 表 ← SQL）</h1>
+<blockquote>目的：把 <code>reports/YYYY-MM-DD.md</code> 的每一节，落到"从哪张表、哪条 SQL 来"。</blockquote>
+<blockquote>现状口径（2026-12-04）：<strong>18 节里 11 节能现算，5 节缺表，2 节只能人写</strong>。</blockquote>
+<blockquote>层级定义见 <code>agent-specs/实体_个股属性_v1.md</code> 与 <code>server/README.md</code>：raw → md → metric → judge → view。</blockquote>
+<h2>一、总图</h2>
+<pre><code>
+L0 raw      raw_quote / raw_fund_flow / raw_zt / raw_finance
+L1 md       entity / entity_attr / chain / chain_member / calendar
+L2 metric   metric_daily / chain_daily / regime_daily
+L3 judge    claim / evidence / verdict / scoreboard
+L4 view     v_entity_card / v_chain_board / v_dispatch / v_scorecard
+                ↓
+        reports/YYYY-MM-DD.md（只读 L2/L3/L4，不碰 L0）
+</code></pre>
+<h2>二、逐节对照</h2>
+<p>| 报告节 | 数据来源 | 现在能不能算 | | --- | --- | --- | | 一 一句话结论 | 人写（读下面所有节） | 人写 | | 二 今日读数表 | <code>regime_daily</code> + <code>metric_daily</code>（六指数） | 能 | | 三 三条机理链 | <code>raw_zt</code> + <code>chain_daily</code> + <code>raw_fund_flow</code> | 部分（缺资金流表） | | 四 四道硬约束 | <code>metric_daily</code>（MA/RSI）+ <code>regime_daily</code>（成交额/广度） | 能 | | 五 三问算式 | <code>regime_daily</code> + <code>raw_fund_flow</code> | 部分（缺资金流表） | | 六 形状四行 | 由二/四/五 推 | 能（纯推导） | | 七 缺口 | 人写（今天哪张表是空的） | 人写 | | 八 我可能错在哪 | 人写 | 人写 | | 九 明日要核的数 | 由七推 | 能 | | 十 复算命令 | 本文件第三节的 SQL | 能 | | 十一 与上一篇差别 | <code>regime_daily</code> 两日 diff + <code>scoreboard</code> | 能（缺 scoreboard 时手推） | | 十二 代价 | 人写 | 人写 | | 十三 失效条件 | <code>claim.invalidates</code> | 能（断言进表后） | | 十四 三条判断 | <code>v_chain_board</code> + <code>v_dispatch</code> | 部分（缺 chain 两表） | | 十五 开盘三十分钟 | <code>raw_quote</code> 次日 + <code>v_dispatch</code> | 能 | | 十六 涨停池拆解 | <code>raw_zt</code> | 能 | | 十七 三情景 | 人写 + <code>metric_daily</code> 概率估计 | 人写 | | 十八 本文可错处 | <code>claim</code> 汇总 | 能（断言进表后） |</p>
+<h2>三、可直接复算的 SQL（口径写死）</h2>
+<h3>3.1 环境（对应第二节 + 第四节的广度与位置）</h3>
+<pre><code>
+-- 某日全场状态：指数、成交额、涨跌家数、涨停、均线与位置
+SELECT d,
+       hs300, hs300_pct,
+       turnover,                       -- 两市成交额（亿元）
+       breadth_up, breadth_down, breadth_flat,
+       limit_up, limit_down, max_board,
+       ma20, ma60, rsi14,
+       round((hs300 / ma20 - 1) * 100, 2) AS vs_ma20_pct,
+       round((hs300 / ma60 - 1) * 100, 2) AS vs_ma60_pct,
+       phase
+FROM   regime_daily
+WHERE  d = $1;
+</code></pre>
+<h3>3.2 位置与斜率（对应第四节"位置"这道约束）</h3>
+<pre><code>
+-- 六指数各自的 5/10/20/60 日涨跌与分位：不落表，视图现算
+SELECT e.code, e.name, m.d, m.close,
+       round((m.close / lag(m.close, 5)  OVER w - 1) * 100, 2) AS pct_5,
+       round((m.close / lag(m.close, 20) OVER w - 1) * 100, 2) AS pct_20,
+       round((m.close / lag(m.close, 60) OVER w - 1) * 100, 2) AS pct_60,
+       round(percent_rank() OVER (PARTITION BY m.entity_id ORDER BY m.close)::numeric, 3) AS pctile_250
+FROM   metric_daily m
+JOIN   entity e ON e.id = m.entity_id
+WHERE  e.kind = 'index' AND m.d &gt; $1::date - 400
+WINDOW w AS (PARTITION BY m.entity_id ORDER BY m.d);
+</code></pre>
+<h3>3.3 链的温度（对应第三节与第十四节）</h3>
+<pre><code>
+-- 链内：成交额、占比（分母来自 regime_daily，不落表）、涨停数、龙头与跟风
+WITH pool AS (
+  SELECT c.code AS chain, cd.d, cd.turnover, cd.main_net, cd.limit_up_cnt,
+         cd.leader_id, cd.leader_lbc,
+         r.turnover AS market_turnover
+  FROM   chain_daily cd
+  JOIN   chain c ON c.code = cd.chain
+  JOIN   regime_daily r ON r.d = cd.d
+  WHERE  cd.d = $1
+)
+SELECT chain, turnover, main_net, limit_up_cnt, leader_lbc,
+       round(turnover / market_turnover * 100, 2) AS share_pct
+FROM   pool
+ORDER  BY turnover DESC;
+</code></pre>
+<h3>3.4 派发信号（对应第十四节"高位派发"）</h3>
+<pre><code>
+-- 龙头超大单转负 + 小单转正 + 当日仍涨 = 派发
+SELECT d, chain, leader_id, leader_pct, leader_super_large, leader_small
+FROM   v_dispatch
+WHERE  d = $1;
+</code></pre>
+<p>视图定义（L4，不存数据）：</p>
+<pre><code>
+CREATE OR REPLACE VIEW v_dispatch AS
+SELECT cd.d, cd.chain, cd.leader_id,
+       f1.pct            AS leader_pct,
+       f1.super_large    AS leader_super_large,
+       f1.small          AS leader_small
+FROM   chain_daily cd
+JOIN   metric_daily f1 ON f1.entity_id = cd.leader_id AND f1.d = cd.d
+WHERE  f1.super_large &lt; 0 AND f1.small &gt; 0 AND f1.pct &gt; 0;
+</code></pre>
+<h3>3.5 个股三日资金趋势（对应第十四节那张九只票的表）</h3>
+<pre><code>
+SELECT f.entity_id, e.name, f.d, f.main, f.super_large, f.small
+FROM   raw_fund_flow f
+JOIN   entity e ON e.id = f.entity_id
+WHERE  f.entity_id = ANY($1) AND f.d &gt; $2::date - 10
+ORDER  BY f.entity_id, f.d;
+-- 同一 (entity_id,d) 有多源时，先取 asof 最大的一条：
+--   DISTINCT ON (f.entity_id, f.d) ... ORDER BY f.entity_id, f.d, f.asof DESC
+</code></pre>
+<h2>四、现在缺什么（按阻塞程度排）</h2>
+<p>| 缺的东西 | 阻塞哪几节 | 补法 | | --- | --- | --- | | <code>raw_fund_flow</code> + <code>metric_daily.super_large/small</code> | 三、五、十四（派发全靠它） | 东财 push2his <code>fflow/daykline</code>，一只四秒 | | <code>chain</code> + <code>chain_member</code> | 三、十四（链内占比算不出来） | 先只装华为链九只 | | <code>chain_daily</code> | 三、十四（链的温度） | 先用视图拼，稳了再落表 | | <code>raw_zt</code> 的炸板率字段 | 十六（涨停池质量） | push2ex 不提供，需另找源，标"缺" | | <code>scoreboard</code> | 十一（与上一篇差别里的胜率） | 断言进 judge 层后自动有 |</p>
+<h2>五、价值投资那条链（慢层，后面再写）</h2>
+<p>同一个库能承载，但粒度完全不同：</p>
+<ul>
+<li>数据源：<code>raw_finance</code>（季报）、<code>entity_attr</code>（护城河/实控人，带有效期）；</li>
+<li>指标：<code>metric_fy</code>（年/季，ROE、毛利率、净利增速、自由现金流），<strong>不按日落表</strong>；</li>
+<li>判断：<code>claim</code> 里 <code>horizon_days = 1095</code>（三年）；</li>
+<li>报告：一年四份，不是每天一份。</li>
+</ul>
+<p>关键差别：<strong>慢层不看资金流，快层不看财务。</strong> 混在一张日报里，就会出现"因为主力流出所以这家公司不好"这种串台的蠢话——这也是为什么要按 <code>perspective</code> 分账。</p>
+<h2>六、短线那条链（快层，待定）</h2>
+<p>已有基础：<code>raw_quote</code> 日线 + 判据库（001–015 已验）。 缺的是：分钟线（<code>raw_quote_1m</code>，量级比日线大 240 倍）、盘口（交易所 Level-1 快照，需另找源）。 <strong>在补齐之前，短线只能做到"日频信号"，做不到"日内"。</strong> 这一点先写死，免得到时候拿日线数据假装做日内。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>
