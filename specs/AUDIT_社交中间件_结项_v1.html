@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>结项自审：社交中间件（2026-11-30）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>结项自审：社交中间件（2026-11-30）</h1>
+<p class="meta">AUDIT_社交中间件_结项_v1.md　628 汉字</p>
+<h1>结项自审：社交中间件（2026-11-30）</h1>
+<h2>一、结论</h2>
+<p><strong>可以结束，但结束的是"建设"，不是"维护"。</strong> 三条硬证据：能力从代码派生且唯一、加载期校验挡住坏配置、探活能把"空"与"通"分开。三条欠账（跨平台同语义、限流重试冷却、ASR 独立文档）都不影响交付，但会在换平台/被限流/换人接手时咬人，所以写在这里，不藏。</p>
+<h2>二、证据（都是 2026-11-30 现跑的输出）</h2>
+<p>| 检查 | 命令 | 输出 | |---|---|---| | 单元/契约/集成 | <code>node tools/social/test/selftest.mjs</code> | <strong>26 通过 0 失败</strong>（L2 检查面未起时跳过 6 条）| | 同上，起检查面后 | 先 <code>serve.mjs</code> 再跑 | <strong>34 通过 0 失败</strong> | | schema | <code>node tools/social/check.mjs</code> | 10 家 / 90 动作 / 已验证 63 / <strong>有问题 0 家</strong> | | 金库 | <code>node tools/secrets/test.mjs</code> | <strong>14 通过 0 失败</strong> | | 静态门 | <code>gate_check plugins/dsh-social</code> / <code>tools/social</code> | 均 PASS 0/0/0 | | 拆卸自验 | 隔离包内 <code>demo.mjs</code> + <code>check.mjs</code> + <code>selftest.mjs</code> | 10 家 90 动作；34→关服务后 26 通过 0 失败 |</p>
+<h2>三、隔离包</h2>
+<p>位置：<code>F:\workspace\syne2\dist\social-middleware-2026-11-30\</code>（<strong>62 个文件 / 432.9 KB</strong>）。</p>
+<p>包含：引擎/加载器/会话/校验/schema、10 家客户端、cover/probe/check/maintain/pack、金库 lib+cli+test、<code>docs/</code>（需求 v3、设计 v3、SE 口径、转文字、结构图）、<code>README.md</code>。</p>
+<p>不含：cookies 与登录态、<code>.secrets/vault.json</code>、Edge 档案与 CDP、检查面常驻服务。理由写在 README 里——那几样是状态与运行环境，不是代码；带着走只会变成"另一个副本"。</p>
+<p>自验命令（在包目录里）：<code>node demo.mjs</code> → <code>平台 10 家，动作 90 条，已验证 63 条</code>。</p>
+<h2>四、三条欠账（不藏着，也不假装）</h2>
+<p>1. <strong>跨平台同语义（自然变换）没做</strong>：<code>hot</code> 只有 3/9 家、<code>hot_words</code> 2/9，八十余动作是各平台方言。所以现在能"调通十家"，但不能"用同一个问题问十家"。这是最大的结构缺口。 2. <strong>可靠性只做了半</strong>：超时 15 s、错误五层、漂移发现都有；令牌桶、冷却、重试、缓存、幂等键都没有。估 210 行，清单在 SE 口径文档 §六。 3. <strong>转文字是另一条线</strong>：<code>agent-specs/说明_转文字_v1.md</code> 只写到"三条路 + 五个脏点"，等你三个约束（成本/用途/出处）才能补完。</p>
+<h2>五、关闭清单（按你的"先关闭"执行）</h2>
+<p>| 东西 | 状态 | |---|---| | 4319 检查面服务 | <strong>已关</strong>（<code>taskkill</code>，<code>netstat</code> 确认无监听）| | 4780 微信服务 | 未动（那是你的通道，不是本工程的）| | 每日 <code>daily.mjs</code> 与 cron | <strong>没有建</strong>（你未点头，我也没自作主张）| | 定时任务 | 未新增；原有 03:00/07:00/16:30/18:30/20:00/21:30/23:00/23:45 全部保持原样 |</p>
+<h2>六、留给接手人的两句</h2>
+<ul>
+<li>能力只有一个来源：<code>clients/&lt;key&gt;/src/endpoints.mjs</code>。别写第二份注册表——写了两份，就会有一份是假的（这是这个工程做过最贵的一次返工）。</li>
+<li>测试会撒谎：<code>selftest</code> 的"32/32 PASS"曾经是假的，因为总结打印在异步用例之前。所以 <code>check.mjs --prove</code> 里留了坏样本，校验器自己也要被校验。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

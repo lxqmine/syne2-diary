@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>说明：软件工程口径（v1，2026-11-30）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>说明：软件工程口径（v1，2026-11-30）</h1>
+<p class="meta">说明_软件工程口径_v1.md　4,308 汉字</p>
+<h1>说明：软件工程口径（v1，2026-11-30）</h1>
+<p>这份不是需求文档，也不是设计文档。它回答三个问题：</p>
+<p>1. 需求里那些范畴说法（极限、余极限……）<strong>有没有打到边界</strong>——哪些是结构上做到的，哪些只是写上去的； 2. 实现<strong>打满了哪些边界</strong>，还差哪几条，差多少行； 3. 人机交互与可靠性这两条，<strong>口径是什么</strong>，按什么顺序补。</p>
+<p>按你的要求，它独立成文，不塞进 <code>REQ/DESIGN</code>，因为它是"尺子"，不是"要求"。</p>
+<p>---</p>
+<h2>一、我用的四把尺子</h2>
+<p>| 尺子 | 判据 | 用错了会长什么样 | |---|---|---| | 结构 | <strong>加一个对象，要不要改别的对象</strong>。要改＝耦合；不改＝余极限式的自由并置 | 每加一家平台要动引擎、动检查面、动维护者 | | 职责 | <strong>一个组件一个函子</strong>（一件事）。两件事混在一起，就无法判等、无法单独替换 | 引擎里同时做鉴权、重试、缓存、序列化 | | 代价 | 分开记三种：结构代价（行数/改动面）、运行代价（ms/放大倍数）、认知代价（人要记几个名字） | 只说"性能好"，不说"人要不要记二十个动作名" | | 可靠 | 错误<strong>能归层、能定位、能复现</strong>；且定位过程<strong>不侵占主任务</strong> | 出问题先去翻日志、猜哪家坏了 |</p>
+<p>四把尺子互相独立：结构好不代表可靠，可靠也不代表好懂。</p>
+<p>---</p>
+<h2>二、需求里的范畴用法：打到了哪里，边界在哪</h2>
+<p>| 概念 | 需求里用在哪 | 现状 | 边界（什么时候这条不管用） | |---|---|---|---| | <strong>余积</strong>（加法） | 加平台不许改别人 | <strong>打到</strong>。实测加第十家掘金：<code>clients/juejin/</code> 三文件 45 行，外部 0 处改动 | 平台必须能压成"签名/鉴权/取数"三段；压不进去的（如需要人工点击的）就出界 | | <strong>推出</strong>（冲突合并） | 配置三层 <code>file &gt; journal</code> | <strong>打到</strong>。冲突必须由人裁决，<code>file wins</code> 是写死的仲裁 | 两个人同时写同一个键，就必须有人出面；结构只能保证"不静默丢" | | <strong>积</strong>（共同约束） | 一次调多平台取同一动作 | <strong>没打到</strong>。只有覆盖表（<code>cover</code> 说 10 家里 3 家有 <code>hot</code>），没有一次调用多家 | 需要有共同的动作词汇表；没有词汇表，"积"没有索引范畴可用 | | <strong>极限</strong>（多源汇聚） | 维护者的读数（能力+记录+漂移） | <strong>半打到</strong>。三样确实汇聚成一份简报 | 汇聚的是"不同种类"，不是"同一形状"；这是并置不是极限 | | <strong>自然变换</strong>（跨平台同语义） | "同一动作在各家意思一致" | <strong>没打到</strong>，而且<strong>实证相反</strong>：<code>hot</code> 3/9、<code>hot_words</code> 2/9，其余八十余动作是各家方言 | 自然变换要求两边范畴都有同一个对象；现在连对象名都不统一 | | <strong>层</strong>（局部拼整体） | 九到十家 adapter 装成"一个中间件" | <strong>没打到</strong>。这是预层：每家只证明"我自己通"，从没证明"同一动作在十家一致" | 层化需要：共同动作表 + 每家的翻译声明 + 重叠处一致性检验。三样都没有 | | <strong>伴随</strong>（粗/细） | <code>cover</code> 粗、<code>endpoints</code> 细 | <strong>半打到</strong>。代码里只有粗的一侧（<code>cover.mjs</code>），细的一侧靠人读 <code>src/endpoints.mjs</code> | 伴随要有两个方向的函子加单位/余单位；现在只有"粗看"这一个方向 | | <strong>单子</strong>（重试/缓存/限流的组合） | 设计文档写了"读写分桶、连续 3 次失败冷却、浏览器租约" | <strong>没打到</strong>。<code>engine.mjs:81</code> 只有 15 s 超时，没有重试、没有限流、没有冷却、没有缓存 | 单子要有三条律（结合律、单位）；三个都没有实现，谈不上律 | | <strong>障碍</strong>（不可吸收的缺失） | <code>auth</code>/<code>sign</code> 分层 + 每家 <code>loss</code> 声明 | <strong>打到一半</strong>。缺凭据会归 <code>auth</code> 并给命令；但 <code>loss</code> 是<strong>手写声明</strong>，不是从代码推出来的 | loss 手写＝迟早漂；除非从 endpoint 定义推导，否则它只是注释 |</p>
+<p><strong>一句结论</strong>：需求在"加法"这条（余极限/余积）<strong>打到了边界</strong>，在"翻译"这条（自然变换/层）<strong>一步没走</strong>。</p>
+<p>这两条不是同一个难度：加法是"把新东西放到旁边，不动老的"；翻译是"证明两样东西说的是同一句话"。我用余极限拿到了加法，用它换不来翻译。要翻译，需要补的是<strong>共同动作词汇表 + 每家的翻译声明</strong>，那不是余极限，那是层的粘合条件。</p>
+<p>---</p>
+<h2>三、实现的代价：三种分开记</h2>
+<h3>3.1 结构代价（行数与改动面）</h3>
+<p>| 动作 | 现在要改几处 | 行数 | |---|---|---| | 加一家平台 | 1 个目录 | 45 行（掘金实测）；外部 0 处 | | 加一个动作 | 1 个文件 | 1–5 行（<code>endpoints.mjs</code> 一条） | | 改一个动作的参数 | 1 个文件 | 1 行 | | 修一次平台漂移 | 1 个文件 + 1 次 probe | 1 行 + 5 秒 | | 换一个 token | 1 条命令 | <code>tools/secrets/cli.mjs set …</code> | | 骨架总行数 | — | 869 行（<code>plugins/dsh-social/lib/</code> + <code>tools/social</code> 的引擎侧） |</p>
+<h3>3.2 运行代价</h3>
+<p>| 项 | 实测 | |---|---| | 记录开销（<code>tracedCall</code>） | <strong>0.104 ms/次</strong>（裸 invoke 0.000），相对网络 150–900 ms 是 0.01–0.07% | | 九平台探活 | 成功率 6/9，p50 <strong>165 ms</strong>，p95 <strong>1094 ms</strong> | | 单平台 | 微博 157 ms、爱奇艺 187 ms、B 站 196–212 ms、腾讯 692 ms、抖音 926 ms | | 失败放大 | 无重试 → <strong>1 倍</strong>（错一次就是错），代价是"瞬时抖动也算失败" | | 并发上限 | <strong>没有</strong>（谁调都直接发出去） |</p>
+<h3>3.3 认知代价（人要不要记东西）</h3>
+<ul>
+<li>现在<strong>要</strong>：得记 <code>platform.action</code>（<code>bilibili.hot</code>、<code>weibo.hot</code>），还得记密钥命名空间（<code>x/bearer</code>）。</li>
+<li>这正是你说的"输入只需要说名字"没做到的地方。缺的不是权限，是<strong>别名表</strong>（<code>hot → 各家的对应动作</code>）。</li>
+</ul>
+<h3>3.4 可靠性代价</h3>
+<p>| 缺口 | 后果 | |---|---| | 无限流 | 密集调用会被平台风控（B 站 412 已经是现成的例子） | | 无冷却 | 平台挂了以后，每次调用都还要等 15 s 超时才失败 | | 无重试 | 一次网络抖动＝一次失败，记录里会误报"平台坏了" | | 无缓存 | 同一个只读动作连调十次＝十次真请求 | | 无幂等键 | 未来接写操作时，重放会写两次 |</p>
+<p>---</p>
+<p>---</p>
+<h2>四、实现是否打到边界（2026-11-30 收口）</h2>
+<p>| 能力 | 现状 | 判据 | 差距 | |---|---|---|---| | 加一家平台 0 外部改动 | <strong>打满</strong> | 掘金实测：3 文件 45 行；<code>check.mjs</code> 自动纳入 | — | | 加载期挡错名/缺字段 | <strong>打满</strong> | <code>schema.mjs</code> 声明式，坏样本被拦 5 处（<code>--prove</code> 自证） | — | | 平台漂移自动发现 | <strong>打满</strong> | <code>maintain.mjs</code> 本地算：曾成功→连续失败 ≥2 次，直接点名文件与动作 | — | | 凭据单一来源 | <strong>打满</strong> | 金库 6 条，<code>login.mjs</code> 写 <code>.social/session-meta.json</code> 记登录日期 | — | | 缺凭据提前报 | <strong>打满</strong> | <code>auth</code> 层 + 一条可直接复制的 <code>set</code> 命令 | — | | cookie 将过期提前提示 | <strong>打满</strong> | ≥21 天提示重登；游客 cookie 直接判“会静默变空” | — | | CDP 脏路径收敛 | <strong>打满</strong> | <code>tools/social/lib/cdp.mjs</code> 78 行，dy.mjs 99→66 行，3 条吞异常告警清零 | — | | 类型 | <strong>半打</strong> | <code>.d.ts</code> + <code>jsconfig.json</code> + <code>@ts-check</code> 就位；本机没 tsc，<code>--types</code> 明确说“跳过” | 缺一个装 tsc 的环境，不是缺设计 | | 输出可读（人看得懂每条） | <strong>未打</strong> | 现在只给“条数 + 字段在哪（<code>data.list</code>）” | 需要从响应推字段名与类型，输出“形状”一节 | | 输入只说名字 | <strong>未打</strong> | 现在要 <code>platform.action</code> | 缺别名表 + <code>--list</code> 自描述 | | 流式输出 | <strong>未打</strong> | <code>serve.mjs</code> 只有一次性 JSON | 缺 NDJSON/SSE 两条路 | | 并发限流 / 冷却 / 重试 | <strong>未打</strong> | <code>engine.mjs:81</code> 只有 15 s 超时 | 缺 token bucket、熔断、单次重试 | | 跨平台同语义（层） | <strong>未打，且实证相反</strong> | <code>hot</code> 3/9、<code>hot_words</code> 2/9 | 缺共同动作词汇表 + 每家翻译声明 |</p>
+<p><strong>收口判断</strong>：</p>
+<ul>
+<li>“加法”这条（余积/余极限）已到边界：加一家 45 行、0 处外部改动，且校验器与自检能自动接住。</li>
+<li>“翻译”这条（自然变换/层）<strong>一步没走</strong>，而且不是代码问题——是没有共同动作词汇。这条属于需求该补的，不属于实现该硬写的。</li>
+<li>代价侧：<code>lib/</code> 942 行、<code>tools/social</code> 1105 行（含 5 个 CLI 与测试）；<code>tracedCall</code> 0.104 ms；<code>gate_check</code> 两个目录都 0 警告。</li>
+</ul>
+<h2>五、人机交互口径（按你说的：输入只说名字，输出要看得懂）</h2>
+<p>| 面 | 现在的样子 | 目标口径 | 补法 | | 输入 | <code>node tools/social/probe.mjs --platform bilibili --action hot</code> | <code>social hot 微博</code>（说名字，不说 <code>platform.action</code>） | 别名表 <code>hot → 每家的对应动作</code> + <code>social list</code> | | 凭据 | 要记命名空间 <code>x/bearer</code> | 只说“缺哪一个”，命令由系统给出来 | 已有：<code>auth</code> 层报错自带 <code>set</code> 命令 | | 输出 | <code>20 条 data.list</code> | 三段：通不通 / 几条 / <strong>形状</strong>（字段名:类型×条数） | 从响应推 shape，白名单样本 3 条 | | 流式 | 一次性 JSON | 先“通/条数”，再前 3 条；给 agent 用 NDJSON，给人用 SSE | <code>serve.mjs</code> 加 <code>/x/v1/stream</code> |</p>
+<h2>六、可靠性的最小改动清单（按收益排序，不改架构）</h2>
+<p>| 项 | 行数 | 收益 | 风险 | |---|---|---|---| | 平台级 token bucket | ~30 | 防 412/验证码，等于“可持续” | 调太紧会把探活也挡住 | | 连续 3 次 upstream → 冷却 5 分钟 | ~25 | 平台挂时不再每次等 15 s | 冷却期内的探活要放行（探活是白名单） | | 只对 5xx/超时的一次重试 | ~15 | 抖动不再记成“平台坏了” | 非幂等动作不能重试，必须按 <code>method</code> 判 | | <code>readMany</code>（并发 3，返回 <code>{ok,items,empty}</code>） | ~40 | 积语义落地，一次取多家 | 要防其中一家慢拖住全部（<code>Promise.allSettled</code> + 超时） | | 别名表 + <code>list</code> | ~25 | 人只说名字 | 别把别名做成第二份能力表 | | 输出 shape 推导 | ~35 | 输出可读 | 只给形状不给全文，避免日志膨胀 | | <code>/x/v1/stream</code> | ~40 | 流式 | 要能被 curl 直接看，别只做给前端 |</p>
+<p>上面七项合计约 210 行，都在 <code>tools/social</code> 与 <code>lib/engine.mjs</code> 内部，不改客户端接口、不改 <code>REQ/DESIGN</code> 的契约。</p>
+<h2>七、时效性（接受，不当作债）</h2>
+<ul>
+<li>平台接口会变、签名算法会变、登录会过期——这些<strong>接受</strong>，靠“探活 + 漂移检测 + 登录日期”在 5 分钟内定位，不追求永不坏。</li>
+<li>明确不承诺 SLA；承诺的是“坏了能马上指到文件和动作”。</li>
+</ul>
+<p>---</p>
+<h2>八、粒度层级：三层够用，第四层是出口（2026-11-30 追加）</h2>
+<p>你说的“最小实体分三四层就够了”，我按这个重新分层。判据只有一条：<strong>每一层能独立改、独立验、独立坏</strong>。多一层多一份同步成本，少一层有一件事没地方放。</p>
+<p>| 层 | 实体 | 一动（态射） | 一静（记录） | 改动代价 | 验证代价 | 坏了影响面 | |---|---|---|---|---|---|---| | L0 动作 | <code>endpoints.mjs</code> 的一条 | 一次 HTTP（含签名/鉴权） | 一行 <code>calls.jsonl</code> | <strong>1–5 行</strong> | 1 次 probe（约 200 ms） | 只有这个动作 | | L1 平台 | <code>clients/&lt;key&gt;/</code> | 该平台全部动作的集合 | 该平台的成功率/漂移 | <strong>45 行</strong>（新增），0 处外部改动 | 1 次 <code>check</code> + 1 次 probe | 只有这家平台 | | L2 引擎 | <code>lib/engine.mjs</code> | 拼 URL、注凭据、归层、落盘 | <code>tracedCall</code> 一行 | 改一次影响全部平台，所以只允许放“所有平台都一样”的逻辑 | <code>selftest</code> 34 条 | <strong>全部</strong>（所以这层要最小） | | L3 出口 | <code>tools/social/serve.mjs</code>、CLI | 给外部/人的口子 | <code>/x/v1/*</code> 的响应 | 改一次只影响这个口子 | 端点冒烟 | 一个入口 |</p>
+<p><strong>为什么三层够</strong>：L0 管“这条通不通”，L1 管“这家全不全”，L2 管“大家都怎么走”，L3 管“外面怎么进来”。再加一层（比如“每家一个调度器”）没有独立的一动一静，只会变成 L2 的复印件。</p>
+<p><strong>最小动静结合</strong>：每层都必须“一动一静”成对，否则无法回放。实测链条：</p>
+<pre><code>
+probe（动：一次真调用） → calls.jsonl（静：一行白名单记录） → maintain（静：读记录出建议）
+</code></pre>
+<p>链长 3，每步可单独重跑，只有第一步联网。</p>
+<p><strong>范畴偏向（我会主动用的那条）</strong>：同层复合优先；跨层复合必须写进文档。因为同层复合满足结合律，跨层一旦混进“谁先谁后”，就不是范畴里的复合而是流程编排——编排没有结合律，改动代价立刻上升一个量级。</p>
+<h2>九、文档 ↔ 实现一致性（逐条，只看可执行谓词）</h2>
+<p>REQ v3 共 24 条（S1–S4、R1–R5、C1–C3、O1–O4、E1–E5、N1–N5）。核对结果：</p>
+<p>| 编号 | 谓词 | 现状 | 判定 | |---|---|---|---| | S1 五组件分离 | 组件间无交叉 import | 客户端只 import 自己目录，<code>lib/</code> 只 import schema/types | ✅ | | S2 适配器只做函子 | 不 import HTTP/重试 | 成立（HTTP 只在 engine） | ✅ | | S3 注册表只做余极限 | 不读环境变量 | <code>loader.mjs</code> 只读目录 | ✅ | | S4 叙述与实现一致 | <code>gate_check</code> 0 拦截 | agent-specs 有 18 条旧 D01 告警（v1/v2 旧路径） | ⚠️ 文档旧账 | | R1 读多平台为积 | 总耗时 ≈ max | 无 <code>readMany</code> | ❌ 未实现 | | R2 失败不污染 | 注入一路失败其余不变 | probe 逐家独立 | ✅ | | R3 冲突不合并 | 冲突返回 <code>{conflict}</code> | 无合并器（配置归 DSH） | ➖ 不适用 | | R4 空必须给路径 | 每条含 <code>where</code> | <code>{items,where}</code> 已落记录 | ✅ | | R5 分页两段式 | 先 count 后 list | 只取首页，已在 <code>loss</code> 声明 | ❌ 声明未实现 | | C1 自然性可测 | <code>test/natural.mjs</code> | 无 | ❌ | | C2 语义差异显式 | 每个动作有 <code>semantics{}</code> | 无 | ❌ | | C3 覆盖可计算 | <code>cover --json</code> 一致 | 10 家 90 动作 | ✅ | | O1 每次一行记录 | 字段白名单 | 实有 <code>ts,source,platform,action,ok,empty,layer,ms</code>，缺 <code>items/where</code> | ⚠️ 差两字段 | | O2 不含敏感与正文 | <code>grep eyJ\|SESSDATA</code>=0 | 实测 <strong>0</strong> | ✅ | | O3 简报可机读 | 四段，建议含数字 | 五段齐，建议带数字 | ✅ | | O4 周期自适应 | 一周 &lt;50 次出周报 | 有 <code>--days</code>，无自动判定 | ⚠️ 半 | | E1 四级暴露 L0–L3 | 无第五级 | L1/L2/L3 有，L0 为纯函数 | ✅ | | E2 只认 Bearer | URL 带 token 拒 | 成立 | ✅ | | E3 只读面无写 | <code>/x/v1/*</code> 无 POST | <code>grep -c POST serve.mjs</code> = <strong>0</strong> | ✅ | | E4 契约自描述 | openapi 可解析 | 6 条路径 | ✅ | | E5 凭据独立管理 | <code>check</code> 列过期 | 金库 6 条、审计无明文 | ✅ | | N1 p95 ≤1.5 s | 十家并发 | 实测 <strong>525 ms</strong> | ✅ | | N2 超时不拖垮 | 注入 3 s 整体 ≤max+200 ms | 无注入测试 | ❌ 未测 | | N3 内存 ≤200 MB | rss | 实测 <strong>84.2 MB</strong> | ✅ | | N4 采样 ≤5% | 有/无记录差 | 0.104 ms vs 200–500 ms ⇒ 0.02–0.05% | ✅ | | N5 可离线验收 | cover/maintain/calls 无网 | 成立（只有 probe 联网） | ✅ |</p>
+<p><strong>汇总</strong>：15 条达标、4 条半（S4/O1/O4/N2）、5 条未实现（R1/R5/C1/C2，加 N2 的测试）。 未实现的这 5 条共同点：都要求“跨平台同语义”或“并发编排”，正好是第七节说的“翻译这条一步没走”。所以不是漏做，是同一块空。</p>
+<h2>十、测试与代价（可复跑读数）</h2>
+<p>| 粒度 | 命令 | 结果 | 耗时 | 覆盖 | |---|---|---|---|---| | T1 单元 | <code>node tools/social/test/selftest.mjs</code> | <strong>34 通过 / 0 失败</strong> | <strong>8.1 s</strong>（含两次真探活） | 纯函数、归层、越界、分页、记录、凭据注入 | | T2 契约 | <code>node tools/social/check.mjs --prove</code> | 10 家 90 动作全过；坏样本被拦 <strong>5 处</strong> | 0.6 s | 字段/类型/枚举/命名/条数 | | T4 集成 | <code>node tools/social/probe.mjs</code> | <strong>7 通 / 3 不通</strong>，p50 249 ms，p95 525 ms | 2.5 s | 十家真接口各一发 | | T5 压力 | 见表下 | 并发 32 均摊 <strong>8 ms</strong>，0 失败 | 1.3 s | 单平台热路径 | | T6 故障归层 | 同 T1 | 六层全对 | 含在 8.1 s | <code>auth/sign/api/upstream/budget/runtime</code> | | T7 回归 | 同 T1 | 不抛错 | 含在 8.1 s | 旧记录缺字段 |</p>
+<p><strong>压力读数</strong>（<code>bilibili.hot</code>，每档一轮，均摊＝总时间/请求数）：</p>
+<p>| 并发 | 总耗时 | 均摊 | 成功 | |---|---|---|---| | 1 | 252 ms | 252 ms | 1/1 | | 4 | 179 ms | 45 ms | 4/4 | | 16 | 274 ms | 17 ms | 16/16 | | 32 | 245 ms | 8 ms | 32/32 |</p>
+<p>结论：IO 等待型，连接复用后总时间几乎不涨——<strong>瓶颈不在本机，在平台</strong>。所以限流不是为了省 CPU，是为了别被封。</p>
+<p><strong>代价</strong>：记录 <strong>0.104 ms/次</strong>；<code>.social/calls.jsonl</code> <strong>88 KB / 685 行</strong>（≈131 B/行）；进程 rss <strong>84.2 MB</strong>；代码 <code>lib/</code> <strong>942 行</strong> + <code>tools/social</code> <strong>1105 行</strong> + 客户端 <strong>545+293 行</strong>；加一家平台 <strong>45 行 / 0 处外部改动</strong>。</p>
+<p><strong>这次核对抓到的四个真 bug（已修）</strong>：</p>
+<p>1. <code>selftest</code> 的总结打印在两条异步用例之前，所以“32/32 PASS”是假的——真实是 32 过 2 败。修法：总结移到末尾，34 条。 2. 那两条用例的假客户端带了 <code>invoke</code>，而引擎规则是“有 <code>invoke</code> 就整条交给客户端”（MCP 类），凭据注入分支从未跑到。修法：去掉 <code>invoke</code>，用假 <code>fetchImpl</code> 抓 header。 3. <code>selftest</code> 用 <code>process.exit()</code> 收尾，Windows 下触发 libuv <code>UV_HANDLE_CLOSING</code> 断言。修法：改 <code>process.exitCode</code>。 4. <code>validate</code> 的 <code>auth</code> 枚举挡住真实组合值（<code>cookie+wbi</code> 等 4 家），schema 第一次运行就推翻了设计假设。</p>
+<p>这四条都不在功能清单里，而它们正是“文档说达标、实际没达标”的典型：<strong>测试自己会撒谎，除非测试也被测</strong>。</p>
+<h2>十一、拆到别的组合里（实测，不是承诺）</h2>
+<p>一件三档，越往下越贵；只有第一档是"拿走就能用"。</p>
+<p>| 档 | 拿走什么 | 体量 | 外部依赖 | 拿走后要做什么 | |---|---|---|---|---| | A 只要一个平台 | <code>clients/&lt;key&gt;/</code>（platform.json + src/） | 45–80 行 | 0 | 给它一个 <code>ctx</code>（session + 金库读法），或照 <code>engine.mjs</code> 的 <code>invoke</code> 签名自己接 | | B 要引擎+全部平台 | 11 个文件 + <code>clients/</code> | <strong>931 行 / 45.0 KB / 10 家</strong> | <strong>0</strong>（全 <code>node:</code> 内置） | 标准包布局：<code>src/</code> <code>scripts/</code> <code>test/</code> <code>examples/</code> <code>docs/</code>；<code>npm run verify</code> 一条命令全过（本地，不联网） | | C 要检查面与维护面 | 再加 <code>serve.mjs</code>/<code>maintain.mjs</code>/<code>probe</code> 的 L2 口 | 约 1,100 行 | 0 | 起 4319 端口，配 Bearer |</p>
+<p>命令与实测（2026-11-30）：</p>
+<pre><code>
+node tools/social/pack.mjs --out .tmp/pack-test
+node .tmp/pack-test/demo.mjs
+→ 平台 10 家，动作 90 条，已验证 63 条
+→ bilibili:16 douyin:11 iqiyi:5 juejin:2 tencent_video:9 weibo:16 westock:3 x:9 xiaohongshu:7 youtube:12
+→ 目录 147 KB
+</code></pre>
+<p><strong>结论：拆卸代价低，且低的原因是结构，不是运气。</strong></p>
+<p>低在四处： 1. 外部依赖 0——全部 <code>node:</code> 内置，没有 npm 树要搬。 2. 跨家泄漏已清（<code>bili.mjs</code> 搬进 <code>clients/bilibili/src/sign.mjs</code>），所以 A 档真能单拿一家。 3. 能力从代码派生（<code>endpoints.mjs</code>），所以拿走的包自带真值，不用再填一份注册表。 4. <code>root</code> 是参数不是全局常量，<code>demo.mjs</code> 用 <code>import.meta.dirname</code> 就能在任意目录跑。</p>
+<p>不低在两处，且都不在代码里：</p>
+<ul>
+<li><strong>凭据与浏览器态不随包走</strong>（金库 <code>.secrets</code>、cookies、Edge 档案都在原工作区）。换地方要重新登录，一个平台约 1–2 分钟；<code>signed:false</code> 的平台还会静默变空，得先跑一次 <code>probe</code> 确认不是"空数组骗人"。</li>
+<li><strong>目录树要保住</strong>（<code>engine.mjs</code> 用 <code>../../../tools/secrets/lib.mjs</code> 的相路径）。所以拆法是"整棵树一起搬"，不是"挑几个文件扔过去"；要改成扁平引用，得动 3 处 import，我没动，因为保树比改引用便宜。</li>
+</ul>
+<p>残余风险：C 档带走后要自己管 token 轮换与记录轮转，这两件在原工作区是靠 <code>secrets/cli.mjs</code> 与 <code>maintain</code> 的提示撑着。</p>
+<h2>十二、与转文字的关系</h2>
+<p>转文字是另一条线，视角不同（那边问"从哪弄到文字、能信几分"），文档独立：<code>agent-specs/说明_转文字_v1.md</code>。两边只共用记录、金库与 <code>probe</code> 的探活做法，不共用并发模型（那边按分钟排队，这边按毫秒并发）。</p>
+<h3>十一·五 包的布局（跟大厂对齐）</h3>
+<p>拆出来的东西不是一堆 <code>.mjs</code>，而是一个能被别人 <code>cd</code> 进去直接验收的仓库：</p>
+<p>| 目录 | 放什么 | 为什么这么放 | |---|---|---| | <code>src/</code> | 代码（<code>plugins/dsh-social/{lib,clients}</code>、<code>tools/{social,secrets}</code>） | 保持 <code>plugins/</code> 与 <code>tools/</code> 的相对深度，<strong>一条 import 都不用改</strong> | | <code>scripts/</code> | 可执行入口 <code>demo</code> <code>cover</code> <code>probe</code> <code>verify</code> | 入口与库分开；<code>npm run verify</code> 是验收入口 | | <code>test/</code> | <code>smoke.mjs</code>：包内最小自测，不依赖工作区 | 拿到包的人不需要懂我们的目录树 | | <code>examples/</code> | 一个真例子（读 B 站热榜前五条） | 比 README 的伪代码可信 | | <code>docs/</code> | 需求 v3、设计 v3、SE 口径、转文字、架构图 | 文档跟代码同一个版本号走 | | <code>docs/reference/</code> | 端点清单、错误层表（<strong>从代码生成</strong>） | 会过期的清单只能生成，不能手写 |</p>
+<p>包里还带 <code>package.json</code>（<code>type: module</code>、<code>engines: node&gt;=20</code>、<code>files</code>）、<code>CHANGELOG.md</code>、<code>.gitignore</code>。不带的只有三样：<code>.social/</code> 账、金库内容、cookie——它们是<strong>运行态</strong>不是代码。</p>
+<p>验收命令改成一条：<code>npm run verify</code> → 平台数、动作数、已验证数、两个占位会拒绝、三条策略在引擎里、<code>test/smoke.mjs</code> 六项，最后打印 <code>PASS 全部通过</code>（实测 7/7）。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPEC · 服务契约 v1</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>SPEC · 服务契约 v1</h1>
+<p class="meta">SPEC_服务契约_v1.md　876 汉字</p>
+<h1>SPEC · 服务契约 v1</h1>
+<blockquote>命题：一个系统能不能被外部插件安全扩展，取决于它的服务契约有没有版本、有没有启动期校验。</blockquote>
+<blockquote>本文是重写 DSH 的第一份契约。仅这一份可执行，后面两份（配置合并、HTTP 互连）都依赖它。</blockquote>
+<h2>一、对象与态射</h2>
+<ul>
+<li><strong>对象</strong>：服务（Service）。一个服务 = 一个名字 + 一组方法签名 + 一个生命周期。</li>
+<li><strong>态射</strong>：<code>inject</code> 声明。<code>A</code> 声明 inject <code>b</code>，就有一条 <code>A → b</code> 的边，含义是"A 的初始化必须发生在 b 之后，且 A 可以调用 b 的公开方法"。</li>
+<li><strong>范畴</strong>：全部服务 + inject 边构成的<strong>偏序集</strong>（预序范畴）。没有环，环即错误。</li>
+</ul>
+<p>实测参照（DSH 当前）：113 个服务、1,980 条包级依赖边、24 层、单顶 <code>dsh</code>。这个形状是对的，本文不改它，只加两样东西：<strong>版本</strong>与<strong>校验</strong>。</p>
+<h2>二、三条方程（必须有，且必须可扫）</h2>
+<p><strong>E1 唯一性</strong>：给定 inject 图，启动顺序在同构意义下唯一。 判据：把同一份配置启动两次，服务初始化序列逐项相同（允许并发组内乱序，但组间顺序固定）。</p>
+<p><strong>E2 完整性</strong>：任何被 inject 的名字，必须在启动期解析到一个已注册的服务。 判据：扫全部 <code>inject</code> 声明 → 与全部 <code>super(ctx, "name")</code> 注册做差集 → 差集非空即启动失败（<strong>fail fast，不是 warn</strong>）。 现状反例：<code>dsh-track</code> 里 <code>ctx.effect</code> 取了 <code>commands</code> 但没声明 inject，作用域被回收，路由与工具一起静默消失，只有 <code>fatal-report.json</code> 里一行栈。这是 E2 缺失的代价。</p>
+<p><strong>E3 版本一致</strong>：每个服务名带主版本，形如 <code>sessions@1</code>。inject 声明 <code>sessions@1</code> 表示"我要 v1 的签名"。 判据：注册方声明 <code>@2</code> 而消费方要 <code>@1</code> → 启动失败，并报告差异项（缺哪个方法、哪个方法签名变了）。 理由：包有 semver，服务签名没有——这正是"升级后插件坏掉"的真正来源。</p>
+<h2>三、签名清单（契约的实体）</h2>
+<p>每个服务必须导出一份机器可读签名：</p>
+<pre><code>
+{
+  "name": "sessions",
+  "version": 1,
+  "methods": {
+    "create": { "in": ["workspaceId", "title?"], "out": "SessionId", "sync": false },
+    "get":    { "in": ["SessionId"], "out": "Session | null", "sync": true },
+    "resume": { "in": ["SessionId"], "out": "Session", "sync": false }
+  },
+  "events": ["created", "updated", "closed"]
+}
+</code></pre>
+<p><code>sync</code> 是必要字段：调用方要知道能不能在同步路径里用。缺它，插件作者只能猜。</p>
+<h2>四、生命周期（四个阶段，顺序固定）</h2>
+<p>1. <code>construct(ctx)</code>：只做依赖绑定，<strong>不许 I/O</strong>。做了 I/O 的构造函数无法在测试里实例化。 2. <code>start()</code>：可以 I/O，失败必须抛，抛了整棵子树不启动。 3. <code>stop()</code>：幂等，可重复调用。 4. <code>dispose()</code>：释放外部资源（进程、端口、文件锁），同样幂等。</p>
+<p>判据：对任一服务连调两次 <code>stop()</code> 与 <code>dispose()</code>，不报错、不重复释放。</p>
+<h2>五、失效条件</h2>
+<ul>
+<li>服务名里出现 <code>utils</code> / <code>helpers</code> / <code>common</code> → 契约已经失效，因为这说明职责没切清，名字才退化。</li>
+<li>一个服务的方法数超过 12 个 → 应该拆。DSH 里最大的 <code>tools</code> 也只有一层薄壳，实际逻辑在 <code>pipeline.js</code>。</li>
+<li>inject 出现环 → 立即失败。唯一允许的环是"插件系统装自己"（<code>cordis ↔ loader ↔ include</code>），且必须显式白名单。</li>
+<li>版本号只写在 package.json 而不写在服务上 → 等于没有 E3。</li>
+</ul>
+<h2>六、验收（可执行）</h2>
+<p>1. <code>scan-inject</code>：扫 asar 与 node_modules，产出 <code>服务 → 被谁 inject</code> 的图；缺名的列出来。 2. <code>check-versions</code>：消费方要 <code>@n</code>，提供方给 <code>@m</code>，<code>n≠m</code> 即失败。 3. <code>check-lifecycle</code>：对每个服务做 stop/dispose 幂等测试（假 ctx，不起进程）。 4. <code>check-cycle</code>：拓扑排序，有环即失败（白名单除外）。</p>
+<p>四条都过，才允许说"这个系统的插件是可扩展的"。</p>
+<h2>七、与后两份的关系</h2>
+<ul>
+<li><code>SPEC_配置合并_v1</code>：管"服务怎么被装进来"（profile / bundle / patch）。</li>
+<li><code>SPEC_HTTP互连_v1</code>：管"服务怎么被外面调用"（这是"AI 电脑"的 syscall 面）。</li>
+</ul>
+<p>三份合起来才是一个完整的机器：<strong>契约定义什么能被调用，配置定义什么被装上，HTTP 定义谁能从外面调</strong>。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

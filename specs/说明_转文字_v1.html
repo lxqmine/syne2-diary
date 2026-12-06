@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>转文字：三条路与它们的脏处（v1）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>转文字：三条路与它们的脏处（v1）</h1>
+<p class="meta">说明_转文字_v1.md　1,162 汉字</p>
+<h1>转文字：三条路与它们的脏处（v1）</h1>
+<blockquote>这份文档跟《说明_软件工程口径_v1.md》不是一个视角。那篇问"结构该怎么分"；这篇只问"要一段文字，从哪弄、弄不到怎么办、弄到了能信几分"。</blockquote>
+<blockquote>日期 2026-11-30。事实来源：本工作区 <code>tools/media/v2t.py</code>、<code>.tmp/asr3.py</code>、<code>.tmp/bili_fetch_audio.mjs</code>、<code>tools/social/dy.mjs</code> 的实测记录。</blockquote>
+<h2>一、转文字不是一件事，是三条互斥的路</h2>
+<p>| 路 | 拿什么 | 什么时候能用 | 代价 | 信几分 | |---|---|---|---|---| | A 平台字幕 | 视频站点自带的 ai-zh 字幕 | 有字幕且已登录 | 秒级，一条 4,551 字只用一次请求 | 最高（是平台自己的转写，错字规律稳定）| | B 音轨+本地转写 | 下载音轨，whisper 转 | 无字幕，或充电/付费稿 | 约 4.6 倍实时（26 分钟音频≈6 分钟）| 中（错字多，需对照表）| | C 画面 OCR | 长图/图文帖切片读图 | 内容在图片里（如靳卫萍的 17,267 px 长图）| 人/模型逐片读，9 片约 9 次 | 低（会漏段，必须写"未读段落不补"）|</p>
+<p>判据一句话：<strong>先问有没有字幕，没有才问能不能下音轨，最后才看图。</strong> 顺序颠倒会浪费十倍时间。</p>
+<h2>二、三条路各自的实测数字</h2>
+<ul>
+<li>A：带 cookie 抽样 10 条热门视频，<strong>7 条有 ai-zh 字幕</strong>；匿名 0/10。一条 258 行、4,551 字、秒级。</li>
+<li>B：<code>faster-whisper small</code> int8、<code>vad_filter=True</code>、<code>beam_size=1</code>，约 <strong>4.6 倍实时</strong>；一条 22:28 的视频出 12,686 字、521 行。</li>
+<li>C：3,216×17,267 px 的长图切九片、宽缩到 1,100 后逐片读；我读了 p0–p4、p7–p8 七片，p5/p6 没读，文件里明写"未读段落不补"。</li>
+</ul>
+<h2>三、这条路最脏的五个地方（都是真踩过的）</h2>
+<p>1. <strong>协议相对地址</strong>：字幕 URL 是 <code>//aisubtitle.hdslb.com/...</code>，不补 <code>https:</code> 就静默失败；没有 <code>subtitle_url</code> 的条目要跳过。 2. <strong>付费/充电稿一律没有字幕</strong>：<code>x/player/wbi/v2</code> 的 <code>subtitles</code> 是空数组，字幕接口回 <code>&lt;-400</code>。这时候只能走 B，别在 A 上纠缠。 3. <strong>静音文件</strong>：抖音那条 746 秒的视频，两条线路各下一遍都是 13,408,795 字节、MD5 一致、解出 746.1 秒音频，但 80 秒后 rms 精确为 <strong>0.0000</strong>——原声回放在会员区。<strong>这不是下载坏了，是先验证再怀疑自己。</strong> 4. <strong>二次转义</strong>：用 heredoc 写脚本时 <code> </code> 会被变成真换行，<code>split(String.fromCharCode(10))</code> 才对。 5. <strong>数量级错</strong>：口音重的作者（资管阿宝）ASR 会把"万亿"听成"千亿"，数字必须标"待回听"，<strong>不许当证据引用</strong>。</p>
+<h2>四、产物长什么样（这比工具重要）</h2>
+<ul>
+<li>原文：<strong>一字不改</strong>，只在开头五行元信息（来源、时间、时长、抓法、错字说明）。</li>
+<li>错字对照表：一行一条 <code>听成=应为</code>（如"黄泳逊=黄仁勋"、"美人储=美联储"）。</li>
+<li>摘要：六节（一句话主张／判断清单／数字台账／对方自认与存疑／我打靶／能用的一条）。</li>
+<li>取不到的写"未取到"，不许用别处转述顶替；图没读的部分写"未读段落不补"。</li>
+</ul>
+<h2>五、可搬走的最小边界</h2>
+<p>| 件 | 路径 | 依赖 | 搬走要不要改 | |---|---|---|---| | 取 B 站音轨 | <code>.tmp/bili_fetch_audio.mjs</code> | node 内置 + cookie | 要（cookie 路径写死）| | 本地转写 | <code>.tmp/asr3.py</code> | Python 3.13、faster-whisper 1.2.1、PyAV 19 补丁 | 要（<code>HF_HOME</code>、<code>pylibs</code> 路径）| | 抓抖音流 | <code>tools/social/dy.mjs</code> + <code>tools/social/lib/cdp.mjs</code> | Edge CDP | 少（复用已有 cdp 封装）| | 切片看图 | 无脚本，PIL 三行 | Pillow | 不搬 |</p>
+<p>结论：<strong>这条链目前是"脚本 + 补丁 + 环境"三件套，不是库。</strong> 想要可维护，第一步不是写文档，是把 <code>.tmp/asr3.py</code> 的补丁与路径抽成参数（<code>--hf-home</code>、<code>--pylibs</code>、<code>--model</code>），第二步才是分层。</p>
+<h2>六、等你补的部分</h2>
+<p>你说"那个我有别的约束"。我猜得到的方向有三个，但没你给之前不写死：</p>
+<p>1. 成本约束：是不是要限"每天最多转几条"、能不能用云（云按分钟计费）。 2. 用途约束：转写是为了做摘要，还是为了留档/检索？前者可以只要摘要，后者必须全文。 3. 合规/出处约束：能不能只留摘要不留原文。</p>
+<p>你把这三条给一句，我把它补成第二节，其余不动。</p>
+<h2>2026-12-01：时间轴改 20 秒一窗口，时间顶格</h2>
+<p><strong>问题</strong>：faster-whisper 的段是按静音切的，中文口播平均 2 秒一段，读起来是散的——看不出"这件事发生在那几分钟"。</p>
+<p><strong>改法</strong>（<code>tools/media/v2t.py</code>、<code>tools/media/bucket.js</code>）： 1. 段先收成 <code>(start, text)</code> 对，再按 <code>start // 20</code> 装桶，同一个 20 秒窗口里的文本拼成一行。 2. 行首固定 <code>HH:MM:SS</code>（补零到小时），<strong>顶格，不加方括号</strong>；文本里多余的半角空格删掉。 3. 窗口默认 20 秒，要改就 <code>--bucket 30</code>；原来的按段输出还在 <code>tools/media/bucket.js</code> 里做对照（<code>bucket.js in.txt out.txt 20</code>）。</p>
+<p><strong>为什么是 20 秒不是 2 秒或 60 秒</strong>：2 秒一行读不出段落；60 秒一行会把两个话题压在一行里，回听对不上。20 秒约一到两句，句子边界基本还在桶内——这是"能回听定位"和"能当段落读"的交点。</p>
+<p><strong>代价</strong>：桶边界会切断一句话（下一桶接着说完），所以每行首尾可能出现半句；要原文精度就用 <code>bucket.js</code> 对未分桶的段文件重跑小窗口。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>
