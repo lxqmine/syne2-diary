@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPEC · 配置合并 v1</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>SPEC · 配置合并 v1</h1>
+<p class="meta">SPEC_配置合并_v1.md　839 汉字</p>
+<h1>SPEC · 配置合并 v1</h1>
+<blockquote>命题：一个系统的可运维性，等于它的配置能不能被<strong>幂等重放</strong>。</blockquote>
+<blockquote>装插件之所以难，不是插件本身复杂，是"装"这个动作没有幂等语义。</blockquote>
+<h2>一、对象与态射</h2>
+<ul>
+<li><strong>对象</strong>：配置层。三层，从下到上：</li>
+<p>  1. <code>installation</code>：官方出厂 bundles（<code>INSTALLATION_OWNED_PROFILE_TUPLES</code>、<code>PROFILE_TEMPLATES</code>、<code>RETIRED_BUNDLES</code>）   2. <code>profile</code>：用户自己的 <code>package.json</code>（<code>dependencies</code> + <code>bundles</code>）与 <code>cordis.patch.yml</code>   3. <code>bundle</code>：插件包自带的 <code>dsh.bundle.patch</code> 指向的 patch 文件</p>
+<li><strong>态射</strong>：投影。每层只表达它那部分约束（偏序，不是笛卡尔全集）。</li>
+<li><strong>合并</strong>：不是求交，是<strong>带优先级的按 key 合并</strong>。</li>
+</ul>
+<h2>二、三条方程</h2>
+<p><strong>E1 按 key 合并（upsert）</strong>：patch 里每个条目有唯一 id，合并时"有则替换、无则插入"，不追加。 判据：同一份 patch 连续应用两次，结果与一次相同（字节级一致）。这条今天不成立——<code>- insert:</code> 是 append，重放两次插两条，于是插件加载两次、路由重复注册、<code>duplicate exact route</code>。</p>
+<p><strong>E2 单写者</strong>：一个字段只允许一个写者，其余角色只读投影。 判据：扫所有写路径（plugin_manager / 桌面端退出回写 / 手工 edit / patch 文件），每个字段的写者数 ≤ 1。 今天的反例：<code>bundles</code> 有两个写者——<code>plugin_manager set_bundle</code> 与桌面端退出时按内存快照回写，于是出现"我改对了但被抹掉"。</p>
+<p><strong>E3 冲突可观测</strong>：每一次"某层的键被丢弃"，必须产出一条记录（谁、哪个键、被谁覆盖）。 参照 DSH 已有做法：<code>reconcile(journal, base, theirs, fileOwned)</code>，注释原话是 *"the file wins every conflict: conflicting keys are dropped from the journal so that the tree follows the file, and each drop is reported"*。这条已经做对了，要保留。</p>
+<h2>三、仲裁规则（写死，不许改）</h2>
+<pre><code>
+installation  &lt;  profile  &lt;  bundle(该插件自己的默认值)
+运行时 journal 与磁盘文件冲突时：文件赢，journal 的冲突键被丢弃并报告
+</code></pre>
+<p>为什么"文件赢"是对的：文件是唯一能被 git 版本化、能被 diff、能被 code review 的东西。journal 是运行时产物，重建即可，不该反过来统治文件。</p>
+<h2>四、装插件的四步（幂等版）</h2>
+<p>1. <strong>解析</strong>：读插件 <code>package.json</code> 的 <code>dsh.bundle.patch</code>，拿到它自带的 patch。 2. <strong>合并</strong>：按 key upsert 进 profile 的 <code>bundles</code> 与 <code>cordis.patch.yml</code>。 3. <strong>落盘</strong>：原子写（<code>writeFileAtomic</code> + 文件锁），先写 staging，成功后 rename。 4. <strong>校验</strong>：重算一遍配置树，与预期 diff；不一致就回滚到 staging 之前的快照。</p>
+<p>判据：这四步连跑两遍，第二遍应该是<strong>空操作</strong>（no-op），不是再装一遍。今天不是——对已装的包再装，回 <code>already-installed</code>；对已装的包卸载，回 <code>bundle-in-use</code>。两个都不是幂等，是错误。</p>
+<h2>五、失效条件</h2>
+<ul>
+<li>一个字段有两个写者 → 必然出现"改了没生效"，且不同机器表现不一致。</li>
+<li>patch 只能追加（<code>insert</code> 语义）→ 无法重放，运维自动化做不了。</li>
+<li>有 staging / pending 状态但没有清理入口 → 一旦中途失败，后续所有安装操作都被这一条挡住（实测：<code>Pending generation update for billion-context. Restart before changing another package</code>）。</li>
+<li>合并结果不可 diff → 出问题只能靠 <code>fatal-report.json</code> 猜。</li>
+</ul>
+<h2>六、验收</h2>
+<p>1. <code>check-idempotent</code>：对当前 profile 的 patch 干跑两遍，输出必须一致；不一致则报差异键。 2. <code>check-single-writer</code>：列出每个字段的写者，&gt;1 即失败。 3. <code>check-dangling</code>：<code>insert</code> 指向的 group id 是否存在；不存在应在合并期失败（今天只 warn）。 4. <code>check-clean</code>：<code>staging/</code>、<code>trash/</code>、<code>pending</code> 是否为空；非空则要求先给清理路径。</p>
+<p>四条过，才算"能装插件"。</p>
+<h2>七、与另两份的关系</h2>
+<p>服务契约定义"插件能挂到哪"；本份定义"插件怎么被装上、怎么被卸掉、怎么重放"；HTTP 互连定义"装完之后谁能从外面调它"。</p>
+<p>装插件难，从来不是插件作者的锅，是<strong>装这个动词没有语义</strong>。给它 upsert、给它单写者、给它可回滚，插件生态才会自己长出来。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

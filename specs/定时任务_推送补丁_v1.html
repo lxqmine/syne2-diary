@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>定时任务统一推送补丁 v1</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>定时任务统一推送补丁 v1</h1>
+<p class="meta">定时任务_推送补丁_v1.md　294 汉字</p>
+<h1>定时任务统一推送补丁 v1</h1>
+<p>2026-12-11 立。用户要求：所有定时任务跑完都推一份到微信。</p>
+<h2>补丁正文（加在每条任务提示词末尾）</h2>
+<blockquote>跑完把结果推一份到微信：</blockquote>
+<blockquote><code>node F:/workspace/syne2/tools/push/via-wx.mjs --text "&lt;本任务结果摘要，200 字以内&gt;"</code></blockquote>
+<blockquote>推送失败不重试，只回一行错误。报告里"已生成"与"已送达"分开写，不许拿前者冒充后者。</blockquote>
+<h2>适用范围</h2>
+<p>2026-12-09 <code>schedule_list</code> 快照十条：</p>
+<p>| # | 时间 | 任务 | 现状 | | --- | --- | --- | --- | | 1 | 03:00 每日 | 社交平台输入巡检 | 不推 → 加 | | 2 | 07:00 每日 | 交易 TDD | 已推，补失败口径 | | 3 | 16:30 每日 | 每日机理报告 | 已推，补失败口径 | | 4 | 20:00 每日 | 数学日课 | 不推 → 加 | | 5 | 21:30 每日 | 音乐日课 | 不推 → 加 | | 6 | 23:00 每日 | 日记提醒 | 不推 → 加 | | 7 | 23:45 每日 | 发布 | 发站，不推 → 加 | | 8 | 周五 17:00 | 板块周报 | 已推，补失败口径 | | 9 | 09:00 一次性 | FOMC 预案 | 已跑完，不再改 | | 10 | 12-10 07:00 一次性 | 决议后判读 | 已跑完，不再改 |</p>
+<h2>状态</h2>
+<p>没刷进去。2026-12-11 这个会话没有 schedule 工具（<code>schedule_list</code> / <code>schedule_edit</code> 都不在工具表里）， shell 也起不来（<code>Windows ACL temp root must be outside the workspace</code>），改不了宿主调度器。</p>
+<p>下一次在带 schedule 工具的会话里逐条刷。验收：<code>schedule_list</code> 十条（在跑的八条）末尾都能看到补丁正文。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

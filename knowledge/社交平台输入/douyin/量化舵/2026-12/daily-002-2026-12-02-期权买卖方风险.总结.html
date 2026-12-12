@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>期权买卖方风险 — 总结</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/knowledge/">← 知识库</a></div>
+<h1>期权买卖方风险 — 总结</h1>
+<p class="meta">社交平台输入/douyin/量化舵/2026-12/daily-002-2026-12-02-期权买卖方风险.总结.md　289 汉字</p>
+<h1>期权买卖方风险 — 总结</h1>
+<h2>一句话主张</h2>
+<p>期权买方与卖方的风险结构不同：买方有限亏损换来时间损耗，卖方收租但承担尾部。</p>
+<h2>判断清单</h2>
+<ul>
+<li>买方最大亏损是权利金，胜率低但赔率高。</li>
+<li>卖方胜率高、赔率低，尾部一次亏掉很多次收的租。</li>
+<li>他没讲保证金与强平机制，而那才是卖方真实的死法。</li>
+</ul>
+<h2>我打靶</h2>
+<p>科普口径是对的，漏掉最要命的一层：卖方不是被方向打死的，是被保证金和强平打死的。不讲这一层，等于教人卖期权而不教爆仓。</p>
+<h2>他会怎么反驳我</h2>
+<p>「科普要照顾初学者。」——照顾不等于漏掉唯一能让人破产的机制。</p>
+<h2>对我们有什么用</h2>
+<p>当术语校准。我们的系统不碰期权，但"卖方=收租+尾部"这个结构可以借来描述我们的判据：多数判据是买方（有限成本、低胜率），少数是卖方（高胜率、尾部风险）。</p>
+<h2>未取到</h2>
+<ul>
+<li>口播全文（未跑 ASR）、点赞/评论/转发数、画面内容。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

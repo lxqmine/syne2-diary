@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>需求：社交中间件 v2（范畴视角重写）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>需求：社交中间件 v2（范畴视角重写）</h1>
+<p class="meta">REQ_社交中间件_v2.md　2,515 汉字</p>
+<h1>需求：社交中间件 v2（范畴视角重写）</h1>
+<blockquote><strong>SUPERSEDED（2026-11-30）</strong>：本文已被 <code>REQ_社交中间件_v3.md</code> 取代，仅作历史留档。里面的 token 位置、模块目录、能力来源都以 v3 为准——不要按本文实现。</blockquote>
+<blockquote>v1 记的是"要什么功能"，v2 记的是"这些功能在什么结构里才成立"。</blockquote>
+<blockquote>功能清单没有大改，改的是每条需求成立的条件，以及哪条需求其实是在偷偷要求一个不存在的东西。</blockquote>
+<h2>一、为什么用范畴重写</h2>
+<p>v1 的需求是并列的十条：输入适配器、HTTP 面、转换主体、输出适配器、九平台、可观测、双工路线、三层配置、SOLID、维护者。 并列清单的问题不是漏，是<strong>看不出哪些能拆、哪些一拆就断</strong>。</p>
+<p>范畴给的是三样东西：</p>
+<p>一是<strong>对象与态射分开</strong>。平台是对象，转换是态射。写成一张表以后，"这个需求是在要求一个新的对象，还是在要求一个新的态射"必须能答出来。答不出来，说明这条需求还没想清楚。</p>
+<p>二是<strong>函子保什么、丢什么</strong>。每个适配器都是一个函子，它不可能保全部结构。要求它"完整支持平台能力"是错的，正确的要求是"说出它丢了什么、丢了以后上层还能不能用"。</p>
+<p>三是<strong>极限与余极限给"拼"和"并"两种构造</strong>。读多个平台是拼（极限），加平台是并（余极限）。这两种操作的代价、失败方式、唯一性都不一样，v1 把它们混在"多平台支持"一句话里，这是要改的。</p>
+<h2>二、对象与态射</h2>
+<p>| 层 | 对象 | 态射 | 不动点 | |---|---|---|---| | 平台侧 | 一次平台调用（含参数、返回、限流、鉴权） | 平台协议之间的差异（cookie / 签名 / 浏览器） | 无，平台随便改 | | 中间件内 | 标准动作（<code>hot</code> <code>search</code> <code>item</code> <code>text</code> <code>reply</code>） | 适配器转换 | 标准动作的语义 | | 对外 | HTTP 面（<code>/x/v1/call</code> <code>capabilities</code> <code>events</code>） | 请求/响应映射 | 路径与字段名 |</p>
+<p><strong>需求 R0（结构先说清）</strong>：任何新增需求，必须能落到上表某一行；落不到就是"没想清楚要什么"，不进设计。</p>
+<h2>三、函子：适配器保什么、丢什么</h2>
+<p>设平台范畴 $\mathbf{P}$（对象＝平台的一次调用，态射＝同一平台内可组合的调用序列），标准范畴 $\mathbf{S}$（对象＝标准动作，态射＝参数改写）。适配器是函子 $F:\mathbf{P}\to\mathbf{S}$。</p>
+<p>函子有两条铁律，正好对应两条需求：</p>
+<ul>
+<li><strong>R1（保恒等）</strong>：不调用平台时，中间件不能改变任何语义。系统里任何"顺手补一个默认值""自动纠正参数"的行为都要显式登记，否则它就不是函子，而是函子加一个说不清的态射。</li>
+<li><strong>R2（保复合）</strong>：分两步走与一步走必须等价。九平台的"翻页取 200 条"若实现成"循环调 <code>search</code>"，那第二次调用的参数改写必须与第一次一致；不一致就是复合不保，症状是"第一页对、第二页错位"。</li>
+</ul>
+<p><strong>R3（丢的信息要显式）</strong>：$F$ 一般不是满的、也不忠实。要求是每个适配器导出一张<strong>损失表</strong>（丢弃了哪些字段、哪些字段是推算的、哪些是平台自己都不稳定的）。</p>
+<p>验收：九个 <code>platform.json</code> 里每个动作带 <code>loss: []</code>，空数组也要写——空数组本身是断言"什么都没丢"。</p>
+<h2>四、极限：读路径是"拼"，代价是最慢那一路</h2>
+<p>读多平台同一动作，等于在 $\mathbf{S}$ 里取<strong>积</strong>：给一族动作 $A_i$，积 $A$ 带投影 $p_i:A\to A_i$，任何"同时满足所有平台约束"的结果唯一地经过 $A$。</p>
+<ul>
+<li><strong>R4（读多平台＝积）</strong>：<code>readMany(actions, platforms)</code> 的语义是积，不是循环。循环的语义是余积（先到先用），两者在超时、部分失败、去重上完全不同。</li>
+<li><strong>R5（代价是 max 不是 sum）</strong>：积的耗时由最慢的那一路决定。所以"加一个平台"在读路径上是<strong>变慢</strong>，在写路径上是变复杂；不允许用"平均耗时"报指标，必须报 p95 与超时率。</li>
+<li><strong>R6（拉回：两源冲突）</strong>：同一数据有两个来源（B 站接口 vs 我落盘的快照）时，取<strong>拉回</strong>：结果必须同时满足两个来源的约束，否则不合并、只报冲突。禁止"后写的覆盖先前的"——那是 pushout，语义完全不同。</li>
+</ul>
+<h2>五、余极限：加平台是"并"，唯一性来自名字</h2>
+<ul>
+<li><strong>R7（注册表是余极限）</strong>：<code>registry</code> 里九个平台是余积（并置，互不影响）。加第十个平台不得修改主体代码；若必须改，说明主体不是函子。</li>
+<li><strong>R8（pushout 的唯一性来自名字）</strong>：两个来源对同一键给不同值时，pushout 不存在（方框不交换）。所以合并规则只能是"按 key upsert + 显式优先级 + 冲突上报"，这三样缺一样，合并就是不可判的。</li>
+<li><strong>R9（能力先于注册）</strong>：<code>capabilities</code> 是函子的像，不是手写清单。注册一个平台但不声明它能做什么，等于注册了一个空对象——v1 里九个 <code>platform.json</code> 全无 <code>actions[]</code>，就是这条没落地。</li>
+</ul>
+<h2>六、自然变换：跨平台一致是"方框交换"</h2>
+<p>标准语义到平台实现的映射必须自然：给定语义改写 $f:A\to B$ 与两个平台 $F,G$，两条路径 $G(f)\circ\eta_A$ 与 $\eta_B\circ F(f)$ 必须相等。</p>
+<ul>
+<li><strong>R10（逐点可用 ≠ 自然）</strong>：每个平台单独测通不算过；要求"同一个处方在两个平台得到同一结论"，或者显式记录不一致。</li>
+<li>这条的现实版本：<code>search</code> 在 B 站按播放量排序、在抖音按推荐排序，语义不同。<strong>不是 bug，是必须写进 <code>capabilities</code> 的差异</strong>，否则上层会算出跨平台可比的错误结论。</li>
+</ul>
+<h2>七、伴随与单子：粒度与副作用</h2>
+<ul>
+<li><strong>R11（细读 ⊣ 粗读）</strong>：<code>count</code> 与 <code>list</code> 是一对伴随，粗读（计数）省信息、细读（明细）补信息。要求：细读的每个结果都能映回粗读的计数（单位），且粗读的结果必须能被某个细读填充（余单位近似）。做不到就说明两个接口不是一对。</li>
+<li><strong>R12（副作用按单子组合）</strong>：重试、缓存、限流、熔断是四个 effect，组合必须满足单子律——结合律（先重试后缓存 ＝ 先缓存后重试，在同一策略下等价）、左/右单位律（不加重试等于原样）。踩过的坑：<code>pos[i]*ret[i]</code> 与 <code>pos[i-1]*ret[i]</code> 差一个下标，年化从 4% 变 21%，那是"复合不保"的同类错误。</li>
+</ul>
+<h2>八、层：九平台是预层，不是层</h2>
+<p>预层只要求"每处有定义"，层还要求"重叠处一致且能粘合"。</p>
+<ul>
+<li><strong>R13（覆盖检查）</strong>：<code>capabilities</code> 必须能回答"<code>reply</code> 在九处是否都有定义、定义是否同一"。现有的九个 adapter 从没做过这个检查，所以它们是预层。</li>
+<li><strong>R14（粘合失败要显式）</strong>：某些能力在部分平台上不存在（抖音无字幕、小红书需登录），这不是缺失要兜底，是<strong>覆盖不完整</strong>，必须报"该能力覆盖 7/9"，禁止静默返回空数组。</li>
+<li>对应数学：$H^1\ne0$ 表示局部数据拼不回去。工程上的意思是"有平台的结果无法与其他平台拼成一张表"，这时正确行为是分段呈现，不是求平均。</li>
+</ul>
+<h2>九、障碍：能力缺失分三类，处置完全不同</h2>
+<p>| 类 | 例子 | 处置 | |---|---|---| | 可吸收 | 字段名不同、分页参数不同 | 适配器内解决，不改设计 | | 要拧 | 需要签名 / 需要浏览器 / 需要登录态 | 加一层（CDP、cookie 池），承认它脏，隔离在 adapter 内 | | 提不起来 | 平台根本不给（抖音搜索必掉验证码） | 写进 <code>unsupported</code>，上层按"该平台此项不可用"处理，禁止重试风暴 |</p>
+<ul>
+<li><strong>R15</strong>：每个 <code>unsupported</code> 必须写"为什么不可用 + 什么条件下可能变可用"，否则三个月后没人知道该不该再试。</li>
+</ul>
+<h2>十、性能的范畴来源</h2>
+<ul>
+<li>积 → 代价 max；余积 → 代价 sum；缓存 → 时间维度上的自然变换；分桶 → 直和分解（可并行）。</li>
+<li><strong>R16</strong>：并发上限由"积的最慢一路"倒推，不由核数决定；批量查同一动作走直和（并行），跨动作走积（受最慢动作限制）。</li>
+<li><strong>R17（分页是谱序列式两段）</strong>：先拿粗页（计数、总数、首页），再按需拿细页；不允许一次拉全量再筛（那是把 $E_1$ 全算出来只为了看 $E_\infty$）。</li>
+</ul>
+<h2>十一、可靠性＝职责分离的范畴说法</h2>
+<p>一个组件只能扮演<strong>一个</strong>角色：函子、自然变换、极限、余极限、投影。混合角色的组件无法判等，也就无法测试。</p>
+<ul>
+<li><strong>R18</strong>：<code>adapters/</code> 只做函子（不知道 HTTP、不知道缓存）；<code>engine</code> 只做自然变换（不知道平台细节）；<code>http-face</code> 只做呈现（不知道重试）；<code>maintain</code> 只做投影（只读、不抓网络）。</li>
+<li><strong>R19（可观测是投影）</strong>：<code>.social/calls.jsonl</code> 是"调用范畴"到"记录范畴"的投影，只能丢信息、不能造信息。禁止在记录里补一个"大概是什么原因"。</li>
+</ul>
+<h2>十二、维护者与人：人只有出、没有入</h2>
+<ul>
+<li><strong>R20</strong>：人是单端的（能读、不能自动回），所以维护者不能是人。维护者的周期按调用量定：一周调用 &lt; 50 次按周出简报，≥ 50 次按日。周期是参数，不是日历。</li>
+<li><strong>R21</strong>：默认值必须能被低成本推翻。任何"失败就回落 X"的默认，要能在没人看的情况下暴露（否则它一直失败，且没人知道）。</li>
+</ul>
+<h2>十三、验收（可核）</h2>
+<p>1. 九个 <code>platform.json</code> 都有 <code>actions[]</code> 与 <code>loss[]</code>（空数组也算）。 2. <code>capabilities</code> 能答"某动作覆盖 n/9"。 3. <code>readMany</code> 超时是 max 语义，且有单测证明最慢一路决定总时长。 4. 冲突合并有落盘记录，且能回放。 5. 每个 adapter 有"恒等/复合/损失"三检的单测。 6. 单子三律有测试（结合律、左右单位）。 7. 层化检查有脚本：<code>node tools/social/maintain.mjs --cover</code>。 8. <code>unsupported</code> 全部带理由与复查条件。 9. 记录文件不含 token/正文（<code>grep -c "eyJ"</code> 与 <code>grep -c "SESSDATA"</code> 为 0）。 10. 加第十个平台时，改动只允许出现在 <code>adapters/</code> 与一个注册项。</p>
+<h2>十四、不做（本轮）</h2>
+<ul>
+<li>写路径（发帖、评论、点赞）不实现，只留协议位；理由见 v1 第 7 节。</li>
+<li>WebSocket 全双工不做，先做 SSE（单向推送足够）。</li>
+<li>不做跨平台去重（同一内容在 B 站与抖音的同一性判定，现在没有可核判据）。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

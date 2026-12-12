@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>排版选型：正式文档的几种"体"</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>排版选型：正式文档的几种"体"</h1>
+<p class="meta">排版选型_正式文档_v1.md　2,388 汉字</p>
+<h1>排版选型：正式文档的几种"体"</h1>
+<p>用途：给每日机理报告（以及以后的规范、白皮书、研报）选一套版式。本文只做选型，不改现有实现。 日期：2026-12-02。写法：每条给「出处 / 版式硬参数 / 取用方式 / 英文表现 / 代价 / 适配度」。</p>
+<p>---</p>
+<h2>0. 先说现在这套为什么"散"、为什么"英文不好"</h2>
+<p>两个问题分开说，都有具体原因，不是审美口味。</p>
+<p><strong>散的原因：</strong></p>
+<p>1. 三个 tab（正文／时间轴／小红书热度）把一份文档切成三块，且顶部固定，滚动时正文区高度被压缩。纸质文档没有这个问题，因为它是连续的一叠纸。 2. 页宽 <code>--measure:42rem</code>（约 672px）在 1440px 屏上两边留白过多，视觉上像"一张纸浮在中间"，而不是"一页"。 3. 正文 <code>text-align:justify</code> + 中文标点让每行末尾的间距被拉开，尤其带英文与数字的行（<code>4,076.09</code>、<code>MA20</code>），拉伸后字距不均，看起来"松"。 4. KPI 那一排与题记区之间没有明显的版面段落（纸质文献里靠"空一行 + 无缩进"来分段），网页上用 margin 反而更像卡片堆叠。</p>
+<p><strong>英文排版不好的原因（这条是硬伤）：</strong></p>
+<p>1. 正文 <code>font-family</code> 的中文族（FangSong／宋体）会把拉丁字母也接过去渲染，仿宋的拉丁字母是等宽的，行内英文（<code>ETF</code>、<code>HSL</code>、<code>openapi.json</code>）看着像打字机。 2. 没有为拉丁字母单独指定 <code>Times New Roman</code>／<code>Georgia</code>／<code>Source Serif</code>，也没有设置 <code>font-feature-settings:"kern","liga"</code>。 3. 中英文之间没有 <code>text-spacing</code>（CSS <code>text-autospace</code> 支持不稳），只能靠排版工具插空格；现在没插。 4. 数字列没有统一的 <code>font-variant-numeric: tabular-nums</code> 加拉丁字体，导致表格里数字对齐但字重不一。 5. <code>line-height:1.85</code> 对中文合适，对英文偏松（英文常用 1.5–1.6）。</p>
+<p><strong>结论：</strong>"散"是结构问题（三 tab + 单页居中），"英文不好"是字体栈问题（中文族吃掉拉丁）。这两条都能在不换体系的前提下修，但既然你要选型，下面把八个体一次列清。</p>
+<p>---</p>
+<h2>1. 八个体</h2>
+<h3>体一：党政机关公文（GB/T 9704—2012）——现在这套</h3>
+<ul>
+<li><strong>出处</strong>：国标全文可在全国标准信息公共服务平台查（<code>openstd.samr.gov.cn</code>）；解释性文章很多，例如<a href="https://szyjy.csu.edu.cn/info/1068/2591.htm">中南大学的一页标准说明</a>。国务院公报的真实成品见<a href="https://www.gov.cn/zfwj/gwyfd.htm">中国政府网公文公报</a>。</li>
+<li><strong>硬参数</strong>：A4；版心 156×225mm；页边距上 37 下 35 左 28 右 26mm；正文三号仿宋（16pt）、固定行距 28pt、首行缩进 2 字；一级标题三号黑体、二级三号楷体；发文机关标志红色小标宋、下加红色间隔线；页码单页居右、双页居左。</li>
+<li><strong>取用</strong>：已有现成实现，两个都是今年的新仓库——</li>
+<li><a href="https://github.com/longaotiandedage/dsh-tool-gongwen"><code>longaotiandedage/dsh-tool-gongwen</code></a>：DSH 插件，三个工具 <code>gongwen_docx</code>（纯 JS 生成 DOCX，零依赖）、<code>gongwen_pdf</code>（需本机 TeX Live/xelatex）、<code>gongwen_check</code>（回读校验 11 项）。作者自称"桌面版完成真实加载验证"。</li>
+<li><a href="https://github.com/billowsand/gongwen"><code>billowsand/gongwen</code></a>：完整桌面应用（GPL-3.0），覆盖拟稿→核稿→送签→印发→归档，导出 Word/PDF 共用版式度量。</li>
+<li><strong>英文表现</strong>：差。公文规范里没有给拉丁字母指定字体，实践上跟仿宋走，<code>ETF</code>、<code>ROE</code> 这类会显得笨。</li>
+<li><strong>代价</strong>：如果只要"看着像公文"，我们现在的 CSS 已到 80%；要做到"能过校验"，就得引入上面插件（DOCX 路线）或自己补 <code>gongwen_check</code> 的十一项。</li>
+<li><strong>适配度</strong>：★★★★☆（报告是内部研判，公文体最贴"会议材料"的气质；扣一星因为英文与数据表格不是它的强项）</li>
+</ul>
+<h3>体二：中文日常文种（通知/报告/请示）的 LaTeX 版</h3>
+<ul>
+<li><strong>出处</strong>：<a href="https://github.com/kirklin/skills-latex"><code>kirklin/skills-latex</code></a> 的 <code>templates/cn-doc/</code>——"黑体标题、『一、（一）1.』层级、正文首行缩进、右下落款"，附 <code>scripts/compile.sh</code> 一键出 PDF + PNG 预览。</li>
+<li><strong>硬参数</strong>：由模板决定；实质与体一接近，但没有红头/文号/版记，属于"正式但不机关"。</li>
+<li><strong>取用</strong>：<code>bash scripts/compile.sh templates/cn-doc/doc.tex --preview</code>，需 TeX Live + poppler。</li>
+<li><strong>英文表现</strong>：中（xelatex 可分别指定中文与拉丁字体，比 HTML 好控制）。</li>
+<li><strong>代价</strong>：要装 TeX Live（数百 MB）；产物是 PDF，改一次要重编。</li>
+<li><strong>适配度</strong>：★★★☆☆（成品最"正"，但每日自动生成走 PDF 比 HTML 重）</li>
+</ul>
+<h3>体三：学术期刊（Nature / Springer / NeurIPS）</h3>
+<ul>
+<li><strong>出处</strong>：Nature 与 Springer 的 CSS 已抓进 <code>tools/report/widget-assets/vendor/</code>（<code>nature-enhanced-article.css</code>、<code>springer-journal.css</code> 等五份原文件，未改一字）；NeurIPS/arXiv 风格见 <code>kirklin/skills-latex</code> 的 <code>templates/neurips-paper/</code>（作者注明"复刻 Attention Is All You Need，有官方样式与免依赖两个版本"）。</li>
+<li><strong>硬参数</strong>：正文 Merriweather 1.125rem/1.8、段落下边距 2rem、表头 <code>#f3f3f3</code> + 下边框 2px <code>#dadada</code>、链接 <code>#025e8d</code>、h1 <code>clamp(1.75rem,4vw,2.25rem)</code>；双栏（Nature 正文两栏 8.6cm 栏宽）。</li>
+<li><strong>取用</strong>：CSS 已在手；LaTeX 用 <code>neurips-paper</code> 或官方 <code>neurips_2024.sty</code>（注意官方样式表对商用有限制）。</li>
+<li><strong>英文表现</strong>：最好（本来就是英文体系）。</li>
+<li><strong>代价</strong>：中文在这里是"外来户"——中文没有 Merriweather，只能用宋体顶上，字重与 x-height 不搭；双栏会让中文行宽过窄（每行 20 字以下），中文阅读反而累。</li>
+<li><strong>适配度</strong>：★★☆☆☆（英文文档首选，中文报告不适用）</li>
+</ul>
+<h3>体四：政府白皮书／新闻稿（无红头）</h3>
+<ul>
+<li><strong>出处</strong>：国务院新闻办白皮书（PDF 可直接下载对照）；政府网"政策例行吹风会"文字稿页式。</li>
+<li><strong>硬参数</strong>：封面（标题 + 副题 + 发布机关 + 日期）→ 目录 → 正文；正文宋体小四/1.5 倍行距；一级标题黑体；无红色、无文号；页脚只有页码。</li>
+<li><strong>取用</strong>：没有公开模板，需要自己按 PDF 量（我可从 gov.cn 下三份白皮书量出字号与页边距）。</li>
+<li><strong>英文表现</strong>：中（白皮书常有英文版，正文用 Times New Roman 12pt）。</li>
+<li><strong>代价</strong>：要重做封面与目录；适合"对外发布"，不适合日报。</li>
+<li><strong>适配度</strong>：★★★☆☆（如果这份报告将来要给外部看，这个体最稳）</li>
+</ul>
+<h3>体五：联合国／国际组织决议体</h3>
+<ul>
+<li><strong>出处</strong>：联合国正式文件（如 <code>A/RES/78/…</code>）的排版惯例；联合国文件排版指南公开可查。</li>
+<li><strong>硬参数</strong>：A4；Times New Roman 12pt；页眉右上角文档号（<code>A/RES/78/1</code>）；条款编号 <code>1.</code>、<code>2.</code>、<code>(a)</code>、<code>(b)</code>；日期与会议届次写在文首；正文两端对齐、无首行缩进、段间空行。</li>
+<li><strong>取用</strong>：无模板，参数简单，手写 CSS 半小时可成。</li>
+<li><strong>英文表现</strong>：好（这就是英文体系里最"公文"的一种）。</li>
+<li><strong>代价</strong>：低（纯 CSS）。</li>
+<li><strong>适配度</strong>：★★★☆☆（"联合声明""决议"那种味道，中文用宋体 + Times New Roman 混排即可）</li>
+</ul>
+<h3>体六：券商研报体</h3>
+<ul>
+<li><strong>出处</strong>：中信、中金、华泰的公开研报 PDF（各家官网/公开转载）。</li>
+<li><strong>硬参数</strong>：封面（标题 + 评级框 + 日期 + 分析师）→ 投资要点（要点式）→ 正文（图表编号 <code>图 1</code>、<code>表 1</code>）→ 盈利预测表 → 免责声明（页脚小字）。字号：标题 18pt 黑体、正文 10.5pt 宋体、图表题 9pt。</li>
+<li><strong>取用</strong>：无公开模板；我按现有 PDF 量即可。</li>
+<li><strong>英文表现</strong>：中（研报英文少，多为代码与指标）。</li>
+<li><strong>代价</strong>：中（要加评级框、图表编号、免责声明）。</li>
+<li><strong>适配度</strong>：★★★★☆（如果这份东西要"像给钱的人看的"，研报体比公文体更对路）</li>
+</ul>
+<h3>体七：英文政策简报（World Bank / IMF Working Paper / USWDS）</h3>
+<ul>
+<li><strong>出处</strong>：World Bank Policy Research Working Paper 系列（封面 + 摘要 + JEL 分类 + 脚注体例）；美国联邦 <a href="https://designsystem.digital.gov/">USWDS</a> 的 typography 规范（Public Sans、字号阶梯）。</li>
+<li><strong>硬参数</strong>：Letter/A4；正文 11pt、行距 1.4；标题层级只三级；页眉放系列名与编号；脚注而非尾注。</li>
+<li><strong>取用</strong>：USWDS 有完整 CSS token 与字体（Public Sans 开源）；Working Paper 封面需自绘。</li>
+<li><strong>英文表现</strong>：很好（Public Sans 是为政府文档设计的）。</li>
+<li><strong>代价</strong>：中（要换字体、改封面）。</li>
+<li><strong>适配度</strong>：★★☆☆☆（中文报告用它，会显得"翻译腔"）</li>
+</ul>
+<h3>体八：技术文档／书（Sphinx、LaTeX book、O'Reilly）</h3>
+<ul>
+<li><strong>出处</strong>：Sphinx <code>furo</code>/<code>sphinx_rtd_theme</code>；LaTeX <code>memoir</code>/<code>tufte-latex</code>。</li>
+<li><strong>硬参数</strong>：单栏、行宽 66–75 字符、边注（tufte 用外侧栏放注释与图）、章节编号在页眉。</li>
+<li><strong>取用</strong>：<code>pip install sphinx</code> 或 <code>tufte-latex</code> 类。</li>
+<li><strong>英文表现</strong>：好（tufte 是英文排版标杆）。</li>
+<li><strong>代价</strong>：低–中；但它的气质是"教程"，不是"报告"。</li>
+<li><strong>适配度</strong>：★★☆☆☆（适合写规范与手册，不适合日报）</li>
+</ul>
+<p>---</p>
+<h2>2. 对照表</h2>
+<p>| 体 | 中文气质 | 英文表现 | 数据表格 | 取用成本 | 适合 | | --- | --- | --- | --- | --- | --- | | 一 公文 | 最正 | 差 | 中（全框线） | 低（已有 80%），要过校验则引插件 | 内部研判、会议材料 | | 二 cn-doc（LaTeX） | 正 | 中 | 中 | 中（装 TeX Live） | 要交付 PDF 的正式件 | | 三 期刊 | 外来 | 最好 | 好（三线表） | 低（CSS 在手） | 英文论文/预印本 | | 四 白皮书 | 稳 | 中 | 中 | 中（要封面+目录） | 对外发布 | | 五 联合国决议 | 硬 | 好 | 弱 | 低（半小时 CSS） | 声明、决议、条款式 | | 六 研报 | 商业 | 中 | 好（图表编号） | 中 | 给外部/投资视角 | | 七 英文政策简报 | 翻译腔 | 很好 | 中 | 中 | 纯英文简报 | | 八 技术文档 | 教程 | 好 | 弱 | 低 | 规范、手册 |</p>
+<p>---</p>
+<h2>3. 三个可选组合（选一个我就动手）</h2>
+<p><strong>组合 A：公文为体 + 拉丁字体分开（最省，推荐先做）</strong></p>
+<ul>
+<li>保留 <code>gongbao.css</code> 的所有度量（红头、仿宋三号、28pt 行距、全框线表）。</li>
+<li>只改字体栈：<code>font-family: "Times New Roman", "FangSong", "STFangsong", serif</code>；<code>font-feature-settings:"kern","liga"</code>；数字列加 <code>tabular-nums</code>。</li>
+<li>版面收一收：正文从三 tab 改成连续一页（tab 变成"锚点导航"，不再切换内容），页宽收到 34em 让行宽接近公文的 28 字/行。</li>
+<li>成本：一个 CSS 文件 + app.js 的 pane 逻辑，约 2 小时。</li>
+</ul>
+<p><strong>组合 B：研报为体（商业气质）</strong></p>
+<ul>
+<li>封面 + 投资要点 + 图表编号 + 免责声明页脚 + 评级框。</li>
+<li>中文宋体 10.5pt、标题黑体、数字用 <code>tabular-nums</code>，表格改三线表。</li>
+<li>成本：半天（要加封面与编号逻辑）。</li>
+</ul>
+<p><strong>组合 C：白皮书为体（对外发布）</strong></p>
+<ul>
+<li>封面（标题/副题/发布机关/日期）+ 目录 + 正文 + 页脚页码；无红头无文号。</li>
+<li>成本：一天（目录要生成）。</li>
+</ul>
+<p>我的建议：<strong>先 A，再看要不要 B</strong>。理由是 A 只动字体栈与 pane 结构，不动内容，风险最小；而且它同时修掉你说的"英文不好"与"散"——散是 pane 切的，英文不好是字体栈。</p>
+<p>---</p>
+<h2>4. 如果要装那个公文插件</h2>
+<p><code>dsh-tool-gongwen</code> 的三个工具里，<code>gongwen_docx</code> 与 <code>gongwen_check</code> 零外部依赖，<code>gongwen_pdf</code> 要 TeX Live。装法按它 README 是仓库根目录 <code>install.bat</code>（装依赖、登记 bundle、提示重启）。</p>
+<p>注意两件事：一是它只做"格式"，不做"内容组织"（README 自己写"内容组织、文种选择与措辞规范仍由使用者判断"）；二是它是新仓库（star 个位数），装之前我会先读一遍它的 <code>index.js</code> 与 <code>gongwen_check</code> 的十一项，确认不写工作区外的东西、不联网。</p>
+<p>要不要装，等你定。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

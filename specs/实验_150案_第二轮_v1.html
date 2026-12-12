@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>150 案 · 第二轮：打本体</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>150 案 · 第二轮：打本体</h1>
+<p class="meta">实验_150案_第二轮_v1.md　962 汉字</p>
+<h1>150 案 · 第二轮：打本体</h1>
+<p>对象是本体，不是接通率。第一轮（<code>实验_150案_v1.md</code>）问的是"能不能通"；这一轮问"结构对不对"——用范畴的性质当断言：恒等、忠实、余积、签名唯一、边界外的输入能不能被挡在门外。</p>
+<p>跑法：<code>node tools/social/lab3.mjs</code>；明细 <code>dist/lab3-2026-11-30/{all.json,report.md}</code>。</p>
+<h2>一、150 案的分布</h2>
+<p>| 阶段 | 案 | 打什么 | 结果 | |---|---|---|---| | A 结构不变量 | 50 | 10 家 × 5：每条 endpoint 有 host+path／cover 计数==条数／loss 标签无重复／端点签名无重复／verified⊆actions | 50 过 | | B 引擎边界 | 50 | 10 个病态场景 × 5：no-host、no-path、path 缺 <code>:id</code>、<code>:id</code> 已给、中文参数、负 timeout、AbortError、HTML 体、status 0、form+json 同给 | 50 过 | | C 混合真实 | 50 | 10 家 × 5：连打两次同层／未知动作给可用列表／遥测有增量／1ms 超时不挂／动作数==cover | 50 过 |</p>
+<p>B 那五个断言对每个场景都一样：不崩、结论可解释、URL 里没有 <code>undefined</code>、有 <code>bytes</code>、不漏凭据。</p>
+<h2>二、打出的三处真缺陷</h2>
+<h3>1. 缺 host 或缺 path 会拼出 <code>https://undefined/x</code></h3>
+<p>B 阶段第一轮就红了两条：<code>no-host</code> 得到的 URL 是 <code>https://undefined/x</code>，<code>no-path</code> 得到 <code>https://h.testundefined</code>。这类错最难查——它不抛错，只是请求打到一个不存在的地址，回 404 或超时，看起来像"平台变了"。</p>
+<p>修法（3 行，<code>plugins/dsh-social/lib/engine.mjs</code>）：拿到 spec 之后先挡。</p>
+<pre><code>
+if (!spec.host || typeof spec.host !== 'string') fail('input', `${key}.${id} 缺 host（改 clients/${key}/src/endpoints.mjs）`);
+if (!spec.path || spec.path[0] !== '/') fail('input', `${key}.${id} 的 path 必须以 / 开头，现在 ${JSON.stringify(spec.path)}`);
+</code></pre>
+<p>归 <code>input</code> 层是刻意的：这不是平台的问题，是配置写错，不该进 api 层的账。</p>
+<h3>2. 截断把"能数出条目"也截掉了</h3>
+<p><code>selftest</code> 里"恒等：默认参数可复现"一直是绿的，这轮变成红：<code>{"ok":true,"items":0,"layer":null}</code>。</p>
+<p>追下去：bilibili <code>hot</code> 的响应 30,231 字，超过 4000 的闸门，<code>capBody</code> 把它压成 <code>{__truncated:true, preview}</code>。而探活数条目靠的是在响应体里找最长数组——preview 是<strong>字符串</strong>，找不到数组，于是"20 条"被报成"0 条"。</p>
+<p>这是第一轮修截断时带出来的次生伤害：修了"记录不存整页"，顺手把"这份响应里有几条"也丢了。假空比报错更坏，因为它长得像"平台空了"。</p>
+<p>修法（两处，各 10 行）：</p>
+<ul>
+<li><code>capBody</code> 截断前先走一遍数组，把长度留下：<code>{__truncated:true, originalChars, arrays:[{path:'data.list', len:20}], preview}</code>。</li>
+<li><code>countItems</code> 认这个字段：截断体优先读 <code>arrays[0]</code>，<code>where</code> 写明"截断体，按引擎记录的长度"，不假装是数出来的。</li>
+</ul>
+<h3>3. 三处"同端点多名"，不是重复，是我的签名写错了</h3>
+<p>A 阶段从 4 条红收敛到 3 条，最后 1 条，过程本身是结论：</p>
+<ul>
+<li>只比 <code>host+path</code> → <code>bilibili</code> 的 <code>relation</code>/<code>unfollow</code> 被判重复。看定义：<code>act:1</code> 与 <code>act:2</code> 在 <strong>body</strong> 里，我的签名没带 body。</li>
+<li>补上 <code>method+host+path+body|json|params</code> → 只剩 <code>westock</code> 的 <code>initialize</code>/<code>tools_list</code>/<code>tools_call</code>。它是 MCP 平台，整条协议一个 HTTP 端点，动作名是协议方法名，同 URL 多名是正常形态。</li>
+<li>于是 MCP 平台豁免，其余按签名严格比。</li>
+</ul>
+<p>教训：<strong>签名必须包含决定语义的那部分</strong>。少一个字段，断言就会把"参数不同"错报成"重复"，然后你会去改本来没错的代码。</p>
+<h2>三、两处我自己的错（记下来，下次不再犯）</h2>
+<p>1. 拿 <code>r.items</code> 读引擎返回值。引擎返回的是 <code>{ok,status,bytes,body}</code>，没有 <code>items</code>——条目数是探活层算的。层与层的字段别混用；混用的表现是 <code>undefined</code>，而 <code>undefined &gt; 0</code> 为假，看起来像"平台空了"。 2. 在 bash 里跑 <code>node -e</code> 时忘了 <code>process.exitCode=0</code>，Windows 上 <code>process.exit()</code> 触发 libuv 断言（<code>UV_HANDLE_CLOSING</code>）。同一坑第三次踩。</p>
+<h2>四、范畴这一侧到底证到什么</h2>
+<ul>
+<li><strong>恒等</strong>：同一调用两次同层（C 阶段 10 家全过）。这是唯一被真验过的一条。</li>
+<li><strong>忠实</strong>：<code>cover</code> 的计数必须等于 <code>endpoints</code> 条数（A 阶段 10 家全过）——能力从代码派生，不手写。</li>
+<li><strong>余积</strong>：客户端目录与加载列表一一对应（A 阶段 <code>verified⊆actions</code> 全过，无幽灵）。</li>
+<li><strong>签名唯一</strong>：修好后四家不再冲突，MCP 例外有明文理由。</li>
+<li><strong>没证到的</strong>：<code>hot</code> 依然只有 3/9 家有。跨平台同语义（自然变换）这一层还是空的——这轮 150 案一条也没碰它，因为碰不到：要先有"同一个动作"的定义。</li>
+</ul>
+<h2>五、回归</h2>
+<ul>
+<li><code>node tools/social/test/selftest.mjs</code> → <strong>PASS 26 通过 0 失败</strong>（无服务模式；L2 六条跳过）。</li>
+<li><code>node tools/social/check.mjs</code> → 10 家、90 条动作、已验证 63、有问题 0。</li>
+<li><code>node tools/social/lab3.mjs</code> → <strong>150/150</strong>。</li>
+</ul>
+<p>三处改动合计：<code>engine.mjs</code> 约 13 行（host/path 挡门 3 行 + 数组长度 10 行）、<code>probe.mjs</code> 7 行、<code>lab3.mjs</code> 的 A4 签名与 MCP 豁免。没有新增依赖，没有新增接口，交互方式没变。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

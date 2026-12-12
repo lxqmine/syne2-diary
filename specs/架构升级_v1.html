@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我们的架构升级与重构（v1，2026-12-06）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>我们的架构升级与重构（v1，2026-12-06）</h1>
+<p class="meta">架构升级_v1.md　1,689 汉字</p>
+<h1>我们的架构升级与重构（v1，2026-12-06）</h1>
+<p>依据：<code>agent-specs/调研_量化机构架构_v1.md</code>。本文只解决三件事——<strong>目标长什么样、从现在的雏形怎么走过去、三层变更机制（断言/补丁/重构）怎么嵌进去</strong>。</p>
+<p>不推倒重来。现在有 23 张表、24 个接口、13 个页面标签、49 条测试、7 项监管，这些东西是资产，不是包袱。重构的判据是"接口变了才算"，搬文件不算。</p>
+<h2>一、一句话</h2>
+<p>对标机构的五层半（数据/特征/研究/生产/组合风控/执行/中后台），我们缺的是<strong>右半边</strong>：从"看懂了"到"下得了手"这一段。所以升级的主线不是加数据、不是加页面，是<strong>把"判断 → 权重 → 纸面 → 小钱 → 真钱"这五道闸造出来</strong>，并把三层变更机制穿在每一道闸上。</p>
+<h2>二、目标架构（七层 + 一个横切层）</h2>
+<pre><code>
+                 ┌──────────── 变更层（横切）────────────┐
+                 │ 断言 assert / 补丁 patch / 重构 refactor │
+                 │ 每层都可被这三种方式修改，记录在 change   │
+                 └──────────────────────────────────────┘
+L1 数据层    raw.*  + 版本(snapshot_d / as-of) + PIT 披露日
+L2 特征层    factor.* 因子=代码即定义，带版本、带口径、按日分区
+L3 研究层    sim/ 回测（已有：未来函数检查、成本、集中度阶梯）
+L4 生产层    与 L3 同源：同一份策略代码，冻结参数跑在服务里
+L5 组合风控  optimizer + risk(行业/风格/单票/换手) + 盘前限额
+L6 执行层    paper → 小钱：目标权重 → 算法单 → 柜台（先纸面）
+L7 监控归因  持仓/暴露/PnL/告警（给自己看，不是给行情看）
+</code></pre>
+<p><strong>变更层为什么是横切而不是第八层</strong>：因为"改"不是一种功能，是每层都有的动作。数据层加一列是补丁，改口径是重构；策略换参数是补丁，改输出契约（动作→权重）是重构。把它独立成一层，就会出现"架构里有个变更模块，但没人用它"的常见死法。</p>
+<h2>三、与现状的差距表（按补的顺序排）</h2>
+<p>| 序 | 目标 | 现状 | 补的动作 | 层级 | | --- | --- | --- | --- | --- | | P0-1 | 研究与生产同源 | <code>sim/</code> 和后端两套代码 | 把策略抽成 <code>strategy/</code> 包，<code>sim</code> 与 <code>server</code> 都调它；先只挪一条策略（MA20）验证 | 重构 | | P0-2 | 纸上交易 | 无 | 每日 16:35 出 <code>reports/paper/YYYY-MM-DD.md</code>：按策略算目标权重、持仓、当日模拟盈亏 | 补丁 | | P0-3 | 数据版本化 | 只有抓取时点 | <code>raw.*</code> 加 <code>snapshot_d</code>，或引 ArcticDB；先只对 <code>finance_ind</code> 与 <code>valuation</code> 做 | 补丁→重构 | | P1-1 | 特征层 | 因子散在 <code>cli.py</code> 与 percept impl 里 | 建 <code>factor/</code> 目录，一因子一文件（定义、口径、频率、版本），<code>rank</code>/<code>percept</code> 都从它取 | 重构 | | P1-2 | 组合与风控 | 无优化器，只有"仓位上限 ≤30%"一句话 | 引 <code>pypfopt</code> 或手写：最大化预期超额，约束行业偏离、单票上限、换手 | 重构 | | P1-3 | 监控自己 | 前端 13 页几乎全是看市场 | 加「自己」页：持仓、暴露、PnL、约束违反、告警 | 补丁 | | P2-1 | 执行与 TCA | 无 | 先接模拟柜台（本地撮合），再做柜面对接（迅投 QMT / 恒生） | 重构 | | P2-2 | 归因 | 只有报告里的定性 | PnL 拆 alpha/beta/风格/交易成本，每日一行 | 重构 | | P2-3 | 容量与冲击 | 无 | 用日均成交额 × 参与率估单票容量，输出"这条策略最多装多少钱" | 补丁 |</p>
+<p>P0 三件事加起来约一周；P1 两到三周；P2 看是否要真钱，可以先不做。</p>
+<h2>四、三层变更机制怎么嵌进去</h2>
+<p>现在 <code>tools/sdd/change.mjs</code> 只有三个层（assert / patch / refactor）与一个 PID，缺的是<strong>判定谁该用哪一层、以及什么时候必须升级</strong>。这套东西要嵌进架构，落成四条规则：</p>
+<p><strong>规则一：改的东西决定层级，不由人挑。</strong></p>
+<ul>
+<li>只改实现、不动接口、不动口径 → <strong>patch</strong>（必须带到期日，≤1 天工作量）。</li>
+<li>动口径/定义/表结构/接口 → <strong>refactor</strong>（不设到期日，但要写清"为什么现在不动手就是错的"）。</li>
+<li>只是立一个"应该成立的事" → <strong>assert</strong>（带失效条件与到期日，到期必须判对错）。</li>
+</ul>
+<p><strong>规则二：同一模块的补丁累计 ≥3 条，自动升级为重构。</strong> 这条是把"补丁堆成屎山"变成可测量的信号。查法：<code>change.mjs list</code> 里按 <code>scope</code> 分组计数，<code>guard.mjs</code> 的 G7 已经在看 patch 的 due，再加一条 G8 看"同 scope 的 open patch 数 ≥3"。</p>
+<p><strong>规则三：断言到期未判 → 阻断下一笔交易决策（不是阻断代码）。</strong> 断言是账本，账不平不许下单。这条比任何代码检查都硬，因为它拦的是决策不是提交。</p>
+<p><strong>规则四：重构的触发分三档。</strong></p>
+<ul>
+<li>现在：到期/计数/断言失败（规则驱动）。</li>
+<li>明年：加"代价驱动"——同一处过去 90 天被补了几次、每次工时多少、失败几次，超过阈值才允许重构（这就是 RSI 的"代价环"）。</li>
+<li>后 AI 时代：把上面两档的记录当训练数据，让模型判"这次该补还是该重构"。<strong>接口现在就留</strong>：<code>change.decide(scope, evidence) -&gt; 'patch' | 'refactor'</code>，现在用规则实现，将来换模型，调用方不用改。</li>
+</ul>
+<h2>五、和机构比，我们多出来的两样</h2>
+<p><strong>一是断言账本。</strong> 机构有 research notes，但没有强制"每条判断带失效条件、到期必须判对错"的机制。我们 <code>judge.claim</code> + <code>judge.verdict</code> + <code>perspective</code> 三张表已经在做这件事，只是只有 2 条断言。把它写到 10 条，就比多数机构硬。</p>
+<p><strong>二是代价先行。</strong> <code>sim/</code> 里那四条结论（幸存者偏差、集中度杀手、环境分层不可操作、成本 1.8pp/年）是"先算代价再谈收益"，这个顺序在机构里通常被业绩压力打断。我们没有业绩压力，这是优势，别丢掉。</p>
+<h2>六、验收（每阶段三条，不许含糊）</h2>
+<p><strong>P0</strong> 1. 同一条 MA20 策略：<code>sim</code> 回测与纸上表在重叠区间（近 20 个交易日）的日收益差 &lt; 0.3pp。 2. 纸上表连续 10 个交易日不断更，且每天能回答"该持什么、权重多少、为什么"。 3. <code>finance_ind</code> 能按"披露日"取到当时的数据（不是抓取日），并有一条测试证明它不会用到未来披露。</p>
+<p><strong>P1</strong> 1. 任意新因子：从写文件到出分层图 ≤ 半天。 2. 组合优化器输出的权重满足全部约束（可用测试断言），且换手不超过设定上限。 3. 前端「自己」页能在一屏内回答：现在持什么、暴露多少、今天赚亏多少、有没有约束被违反。</p>
+<p><strong>P2</strong> 1. 模拟柜台能按 T+1、涨跌停、停牌规则撮合，且回测与模拟撮合的差异可解释。 2. PnL 归因四分解之和等于当日实际盈亏（误差 &lt; 1 元）。 3. 每条在跑的策略都有"最多能装多少钱"的数。</p>
+<h2>七、不做清单（写清楚，否则会被拉回来）</h2>
+<ul>
+<li>不自建机房、不上 tick、不上 kdb+、不做低延迟。</li>
+<li>不为了"像机构"而引 k8s、消息队列、微服务——单进程 FastAPI + 定时脚本在我们这个体量是最优解。</li>
+<li>不建大因子库：先把 10 条断言写出来，比 1,000 个因子有用。</li>
+<li>不在没有纸上交易的情况下接真钱，一次都不行。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

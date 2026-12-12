@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>记录层接数据库 + 压测（2026-11-30）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>记录层接数据库 + 压测（2026-11-30）</h1>
+<p class="meta">实验_记录层数据库_v1.md　961 汉字</p>
+<h1>记录层接数据库 + 压测（2026-11-30）</h1>
+<h2>一、能接，而且不用装东西</h2>
+<p>Node 24 自带 <code>node:sqlite</code>（<code>DatabaseSync</code>），零依赖。已落地 <code>tools/social/lib/db.mjs</code>，库在 <code>.social/calls.db</code>（WAL、<code>temp_store=MEMORY</code>）。当前 <strong>510 行 / 136 KB（≈273 B/行）</strong>，覆盖 11 个平台。</p>
+<p>表只有一张：<code>calls(id, ts, source, platform, action, ok, empty, layer, ms)</code>，两个索引 <code>(platform, action, ts)</code> 与 <code>(ts)</code>；<code>meta</code> 存 schema 版本。收数走 <code>ingest</code>（按 <code>ts+platform+action</code> 去重，可重复跑）。</p>
+<p>四个查询就是四句 SQL，回答四个问题：</p>
+<p>| 命令 | 回答什么 | 现在的结果 | |---|---|---| | <code>stats</code> | 总量、成功率、延迟分布、失败落在哪层 | 成功率 <strong>0.831</strong>，p50 125 ms、p95 448 ms；失败 <strong>auth 53 / sign 30 / api 3</strong> | | <code>top 10</code> | 哪个动作最常打、最慢 | <code>bilibili.hot</code> 227 次 100% 均 148 ms；<code>douyin.hot</code> 32 次均 429 ms | | <code>drift</code> | 谁曾成功、之后连续失败 | 当前 0 条 | | <code>bench</code> | 十万行写读压测 | 见下表 |</p>
+<h2>二、压测（10 万行，内存库）</h2>
+<p>| 项 | 结果 | |---|---| | 写入 100,000 行（单事务、预编译） | <strong>323 ms</strong>，<strong>3.2 µs/行</strong> | | 全量统计（count/sum + 平台分组 + 分位） | 95 ms | | 热点动作 top10（GROUP BY + 排序） | 28 ms | | 漂移扫描（全表顺序走一遍、逐行动态判定） | 110 ms |</p>
+<p>对照 jsonl 追加：<strong>54 µs/行</strong>。所以数据库在批量写上是 <strong>17 倍</strong>，而且把"哪个平台哪个动作在变坏"从 grep 变成一次索引查询。510 行的真实库上，三条查询都在 1 ms 内。</p>
+<h2>三、压测顺手打出两个真问题（都已修）</h2>
+<p><strong>问题 1：测试在写生产记录。</strong> 150 案跑完，<code>calls.jsonl</code> 里多了 236 行 <code>fake1…fake49</code>、<code>fk_ok200</code>、<code>nope</code> 这类假平台。症状不是报错，是统计被稀释——一 <code>stats</code> 就看见成功率被假样本拉高。</p>
+<p>修法：<code>makeEngine</code> 支持 <code>config.telemetry === false</code>，<code>lab2.mjs</code> 全部传它；库上加 <code>purge</code> 子命令清历史脏行。<strong>判据：测试与压测的记录不许进生产库，否则"成功率"这个数就没有意义。</strong></p>
+<p><strong>问题 2：SQLite 在 Windows 上打不开临时文件。</strong> 排序一上量就 <code>SQLITE_CANTOPEN（errcode 14）</code>，因为本机 <code>TMPDIR</code> 指向 <code>F:	emp</code>，那是 Low 完整性目录。</p>
+<p>修法：<code>PRAGMA temp_store = MEMORY</code>。这条和之前 <code>mkdtempSync EPERM</code> 是同一个根因——<strong>这台机器上凡是要写临时文件的东西，都得先问"临时目录在哪、能不能写"。</strong></p>
+<h2>四、张力、深度、广度：一张自评表</h2>
+<p><strong>广度</strong>（能覆盖多少种情况）：10 家平台 / 90 个动作 / 6 个错误层（auth、sign、block、api、budget、upstream）/ 5 个入口（CLI、L2 检查面、DSH 工具、隔离包、数据库）。这是"看起来很大"的那一半。</p>
+<p><strong>深度</strong>（每一层能往下问几次）：引擎四件事（拼 URL、补认证、发请求、归层）都能被单测钉住；凭据三层来源（env &gt; 金库 &gt; 旧文件）；探活能区分"通/空/被拦"；记录能算成功率、延迟分位、漂移；配置错了在加载期就报错并指到文件。这是"经得起问"的那一半。</p>
+<p><strong>张力</strong>（真做下去会疼的地方）有三处，按疼的程度排：</p>
+<p>1. <strong>全是读，没有说。</strong> 90 个动作里读占绝大多数，写操作（发帖、回复、私信）一个没接。所以广度的实感是"能看见十个世界"，张力的上限也就停在这里——看得再多也不会有人回应你。 2. <strong>方言没对齐，语义层是空的。</strong> <code>hot</code> 只有 3/9 家，其余八十多个动作是各平台方言。所以"十个平台"不是"一个能力"，是十个各自为政的接口。这是最硬的结构债。 3. <strong>记录有了，回路没闭。</strong> 库里 510 行只被我读过一次，没有被任何判据消费。数据不进入判断，就只是日志。</p>
+<h2>五、所以下一步的取舍</h2>
+<p>你说的四件事，配上这次压测的结论：</p>
+<ul>
+<li><strong>对齐五个标准动作</strong>（治第 2 条）——技术上最实，做完"能调通十家"才变成"能问同一个问题"。</li>
+<li><strong>让记录进判据</strong>（治第 3 条）——最小一步：把 <code>drift</code> 接进每日简报，任何一个动作连续失败 2 次就报警，而不是等我看。</li>
+<li><strong>开价动作</strong>（治第 1 条的外部后果）——它的疼不在技术，在有人会说"不"。</li>
+<li><strong>让别人从隔离包跑通</strong>——验"被捡起来"，现在这个数是 0。</li>
+</ul>
+<p>数据库这条已经到底了：零依赖、510 行 136 KB、十万行 3.2 µs/行、三条查询 1 ms 内。再往上加（分表、时序库、消息队列）都是"为了更像大厂"，对你这个数据量是纯浪费。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

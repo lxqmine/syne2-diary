@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>十次测试：代价估算（2026-11-30 实测）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>十次测试：代价估算（2026-11-30 实测）</h1>
+<p class="meta">实验_代价估算_十案_v1.md　804 汉字</p>
+<h1>十次测试：代价估算（2026-11-30 实测）</h1>
+<p>目的：给"这个中间件跑起来要付多少"一组可复算的数。十个案全跑过一遍，输入与输出落在 <code>dist/lab-2026-11-30/</code>（主工程未动）。</p>
+<h2>一、十个案</h2>
+<p>| 案 | 测什么 | 输入 | 结果 | 耗时 | |---|---|---|---|---| | T01 | 覆盖表派生（纯本地） | <code>clients/*/src/endpoints.mjs</code> | 10 家 / 90 动作 | <strong>6.2 ms</strong> | | T02 | schema 校验全部客户端 | <code>check.mjs</code> | 有问题 0 家 | 60 ms | | T03 | 坏样本必须被拒 | <code>check.mjs --prove</code> | 拦 5 处 | 57 ms | | T04 | 单平台单动作 | <code>bilibili.hot</code> | 1/1 通，实际请求 196 ms | <strong>12,075 ms</strong>（其中约 11.9 s 是起进程） | | T05 | 十家一轮探活 | <code>probe.mjs</code> 无参 | 7/10 通（x、xhs、youtube 归 auth/sign/block） | 15,114 ms | | T06 | 缺凭据应归 auth | 走 <code>bilibili.hot</code> | <strong>没测到</strong>：返回 ok，因为十家里没有一家端点声明 <code>secret</code> | 270 ms | | T07 | 未知平台/动作要指到文件 | <code>engine.call(nope, nope)</code> | <code>未知平台 nope；已装：…（加平台=建 clients/nope/ 目录）</code>、<code>未知 endpoint bilibili.nope；可用：hot…</code> | 59 ms | | T08 | 维护者简报（本地，不联网） | <code>maintain.mjs</code> | 给出建议（如"xiaohongshu 成功率 0%，降到只读探活"） | 54 ms | | T09 | 记录写入成本 | <code>appendFileSync</code> ×1000 | 28,890 字节 | <strong>53.8 ms 总 / 0.054 ms 每行</strong> | | T10 | 拆卸：打包并在新目录跑 | <code>pack.mjs --out dist/lab-pack</code> + <code>demo.mjs</code> | 719 行 / 34.1 KB / 10 家，demo 输出 90 动作 | 118 ms |</p>
+<p>总计 27,867 ms，其中 <strong>T04+T05 占 27,189 ms（97.6%）</strong>，而那两案里真正花在网络上的是 196 ms 与约 3,000 ms，其余全是"每次起一个 node 进程"。</p>
+<h2>二、代价拆成三块（这才是能用来估的）</h2>
+<p>| 块 | 量级 | 说明 | |---|---|---| | 进程启动 | <strong>约 12 秒/次</strong> | 加载十个客户端 + 金库 + 校验；一次性任务被它拖住，常驻服务不受影响 | | 单次平台调用 | 150–900 ms | bilibili 196、weibo 157、iqiyi 187、juejin 473、tencent 692、douyin 926 | | 本地记录 | 0.054 ms/行 / 约 29 字节 | 1,000 行 53.8 ms、28.9 KB；一天 200 次调用约 6 KB |</p>
+<p>把它换成日成本：一天 200 次读、10 家各 20 次，网络约 200×0.4 s = <strong>80 秒</strong>；记录 200 行 ≈ <strong>11 ms / 5.8 KB</strong>；磁盘一年约 <strong>2 MB</strong>。也就是说，<strong>这个中间件本身几乎不花钱，花钱的是"每次都要重新起进程"和平台那头的延迟。</strong></p>
+<h2>三、五条结论</h2>
+<p>1. <strong>常驻比一次性便宜两个数量级</strong>：同一件事，进程里跑 196 ms，命令行跑 12,075 ms。所以凡是要反复做的，别起 CLI；起一个 4319 那样的常驻面。 2. <strong>本地计算便宜到可以不算</strong>：覆盖 6 ms、校验 60 ms、记录 0.054 ms/行。真正贵的三样是网络、浏览器（CDP 起一次十几秒）、以及"人手去点一次"。 3. <strong>schema 校验不该省</strong>：60 ms 换"配置错了当场知道"，而线上漂移的代价是整家平台静默变空（xiaohongshu 现在成功率 0% 就是这形态）。 4. <strong>T06 暴露一个未闭环的地方</strong>：<code>secret</code> 注入写了、单测验了，但十家里<strong>没有一家端点声明它</strong>，所以端到端从未真正走过。这类"写了没用上"的功能，比没写更危险——它让人觉得已经能用了。 5. <strong>错误有两种交付方式</strong>：<code>engine.call</code> 对输入类错误是<strong>抛异常</strong>（<code>throw</code>，带 <code>e.layer</code>），对运行类错误是<strong>返回 <code>{ok:false,layer}</code></strong>。调用方必须两种都接。这条没写进文档，是我的漏。（T07 第一次跑就死在没接异常上。）</p>
+<h2>四、放置</h2>
+<ul>
+<li>主体（<code>plugins/dsh-social/</code>、<code>tools/social/</code>、<code>tools/secrets/</code>）原地未动，只加了一个 <code>tools/social/lab.mjs</code>（跑这十案的入口）。</li>
+<li>配套全部隔离在 <code>dist/</code>：<code>dist/lab-2026-11-30/</code>（十案输入输出 + <code>report.md</code>/<code>report.json</code>）、<code>dist/lab-pack/</code>（T10 拆出来的包）、<code>dist/social-middleware-2026-11-30/</code>（上一轮的隔离包）。</li>
+<li>复算一条命令：<code>node tools/social/lab.mjs</code>（约 28 秒，会联网 10 次）。</li>
+</ul>
+<h2>五、如果要把"12 秒启动"消掉</h2>
+<p>三个办法，代价从低到高：只跑一个平台时用 <code>--only</code> 少加载（省 2–4 s）；把客户端注册改成惰性（首次用到才 <code>import</code>，省 6–8 s）；或者干脆别用 CLI，全走常驻面（省 100%）。我<strong>没有动</strong>，因为它在你的用法里也许不构成问题——你先看数。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>社交中间件 · 使用手册（一个人晚上摸边界用）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>社交中间件 · 使用手册（一个人晚上摸边界用）</h1>
+<p class="meta">使用_社交中间件_v1.md　2,311 汉字</p>
+<h1>社交中间件 · 使用手册（一个人晚上摸边界用）</h1>
+<p>2026-11-30。这份只讲"怎么用、会看到什么、哪儿会断"，不讲架构。架构在 <code>REQ_/DESIGN_社交中间件_v3.md</code>，口径在 <code>说明_软件工程口径_v1.md</code>。</p>
+<p>---</p>
+<h2>一、三十秒版</h2>
+<pre><code>
+cd F:/workspace/syne2
+
+node tools/social/cover.mjs                       # 13 家各有哪些动作、哪些实测过
+node tools/social/probe.mjs                       # 13 家各打一发，看谁通
+node tools/social/probe.mjs --platform weibo --action hot    # 单家单动作，看原文
+node tools/social/maintain.mjs                    # 五段简报：谁通了、谁没通、谁在漂移
+node tools/secrets/cli.mjs list                   # 凭据有几条、多久没用
+</code></pre>
+<p><code>probe</code> 的输出最后一行是机器可读的：<code>{"n":10,"ok":7,"rate":0.7,"p50":216,"p95":1054,"byLayer":{...}}</code>。<code>byLayer</code> 说明没通的都在哪一层。</p>
+<p>---</p>
+<h2>二、11 家现状（由 <code>cover.mjs</code> 生成，2026-11-30）</h2>
+<p>| 平台 | key | 动作（<code>*</code>＝已实测） | 状态 | 鉴权 | | --- | --- | --- | --- | --- | | B站 | <code>bilibili</code> | hot* ranking* search* view* nav* reply* subtitle_meta* playurl space_info fav_list history like coin triple relation unfollow | 已验 7 | cookie+wbi | | 财联社 | <code>cls</code> | roll* | 已验 1 | none | | 抖音 | <code>douyin</code> | hot* hot_billboard* hot_mobile* detail* comments* search_item* search_general* hot_videos* iteminfo* share* mobile_detail | 已验 10 | none+argsign | | 东方财富 | <code>em</code> | fast_news* | 已验 1 | none | | Hacker News | <code>hn</code> | newest* top* ask | 已验 2 | none | | 淘股吧 | <code>tgb</code> | hot* | 已验 1 | cookie | | 同花顺 | <code>ths</code> | hot* | 已验 1 | none | | 微博 | <code>weibo</code> | hot* hot_band* hottimeline* item* mymblog* container* search_page* search_json* update destroy comment_create comment_list visitor_gen* visitor_inc* api_show* api_comments* | 已验 12 | visitor+cookie | | westock | <code>westock</code> | initialize* tools_list* tools_call* | 已验 3 | mcp | | 小红书 | <code>xiaohongshu</code> | feed* search_page* search_notes selfinfo note_detail comment like | 已验 2 | cookie+ssr | | 雪球 | <code>xueqiu</code> | hot* quote* | 已验 2 | cookie |</p>
+<p>这张表不要手改——跑 <code>node tools/social/cover.mjs</code> 就有了。</p>
+<h2>三、一家一家打（照着抄）</h2>
+<p>每家都是同一个形状：<code>probe --platform &lt;名字&gt; --action &lt;动作&gt;</code>。加 <code>--json</code> 拿机器可读，加 <code>--save</code> 存原文到 <code>.social/</code>。</p>
+<h3>1. B 站 <code>bilibili</code></h3>
+<pre><code>
+node tools/social/probe.mjs --platform bilibili --action hot
+</code></pre>
+<p>期望：208 ms 左右，33 KB，20 条，<code>where=data.list</code>。</p>
+<p>边界（实测）：</p>
+<ul>
+<li>匿名能读 <code>hot</code>/<code>ranking</code>/<code>view</code>/<code>reply</code>，但 <code>space_info</code> 卡 <code>buvid_fp</code>，匿名必失败。</li>
+<li>充电专属稿的 <code>subtitle_meta</code> 返回空字幕——不是解析错了，是本来就没给。</li>
+<li>写操作（<code>like</code>/<code>coin</code>/<code>triple</code>/<code>relation</code>/<code>unfollow</code>）都没标 <code>v:1</code>，<strong>不要拿来试手</strong>，见第六节。</li>
+</ul>
+<h3>2. 微博 <code>weibo</code></h3>
+<pre><code>
+node tools/social/probe.mjs --platform weibo --action hot
+</code></pre>
+<p>期望：216 ms，23 KB，52 条，<code>where=data.realtime</code>。</p>
+<p>边界：</p>
+<ul>
+<li>匿名走的是 visitor 机制：<code>visitor_gen</code> 拿 <code>SUB</code>/<code>SUBP</code>，过一段时间失效，<code>api_show</code> 会开始返回空列表——<strong>空不等于没有</strong>，先看 <code>visitor_inc</code> 能不能续。</li>
+<li><code>mymblog</code>（我的微博）要真登录 cookie，匿名必空。</li>
+</ul>
+<h3>3. 抖音 <code>douyin</code></h3>
+<pre><code>
+node tools/social/probe.mjs --platform douyin --action hot
+node tools/social/probe.mjs --platform douyin --action detail --params '{"aweme_id":"&lt;某个id&gt;"}'
+</code></pre>
+<p>期望：962 ms，69 KB，51 条，<code>where=data.word_list</code>。</p>
+<p>边界（这几条是真踩过的，别再怀疑代码）：</p>
+<ul>
+<li><strong>搜索页会掉验证码中间页</strong>，<code>search_item</code> 在不带登录态时基本拿不到结果；要搜必须走 CDP 真浏览器（<code>tools/social/dy.mjs</code>）。</li>
+<li><strong>列表只回一屏</strong>：<code>/aweme/post</code> 的游标没接，翻页拿不到第二页（<code>dy_posts.mjs</code> 的老账）。</li>
+<li>视频地址是 MSE 的 <code>blob:</code>，从播放器里扒 <code>&lt;video src&gt;</code> 拿不到可用直链；要片源得抓网络流或走播放接口。</li>
+<li>视频详情、评论、搜索走的是浏览器签名（a_bogus / Argus），本机不重算：这四条端点在 endpoints 里标了 <code>"via":"browser"</code>，引擎交给 <code>clients/douyin/src/browser.mjs</code>，起 headless Edge 让页面自己签，<strong>一次 9–12 秒</strong>。实测 <code>detail</code>（id 7699085270469927353）11.4 秒，拿到作者/点赞/评论数/时长/话题。</li>
+<li><code>search_item</code> 走浏览器也会掉验证码中间页（11.2 秒后报 <code>block: 搜索页掉进验证码中间页</code>）——搜索这条今天仍是断的。</li>
+</ul>
+<h3>4. 同花顺 <code>ths</code></h3>
+<pre><code>
+node tools/social/probe.mjs --platform ths --action hot
+</code></pre>
+<p>期望：约 120 ms，40 KB，100 条，<code>where=data.stock_list</code>。匿名可读热点榜。</p>
+<p>边界：它的自选/我的接口在登录墙后面（带 cookie 请求会 302 到 <code>upass.10jqka.com.cn/login</code>，服务端不认这份 cookie），<strong>按匿名用</strong>，别指望拿到"我的自选"。</p>
+<h3>5. 东方财富 <code>em</code></h3>
+<pre><code>
+node tools/social/probe.mjs --platform em --action fast_news
+</code></pre>
+<p>期望：约 84 ms，6 KB，20 条，<code>where=data.fastNewsList</code>。</p>
+<p>边界：这是 7×24 快讯接口，成功码是字符串 <code>"1"</code> 不是数字 0 —— 所以端点上写了 <code>"okCodes":["1"]</code>，引擎按它判成功。登录态同样在另一套（<code>myfavor.eastmoney.com</code>）里，按匿名用。</p>
+<h3>6. 淘股吧 <code>tgb</code></h3>
+<pre><code>
+node tools/social/probe.mjs --platform tgb --action hot
+</code></pre>
+<p>期望：约 200 ms，160 KB，287 条，<code>where=dto.list</code>。</p>
+<p>边界：榜单免登录；账号（<code>jxx_id</code>/<code>tgbuser</code>）还没找到能验证的入口（<code>/user/center</code> 404），所以登录态"未验"，别写进结论。</p>
+<h3>7. 雪球 <code>xueqiu</code></h3>
+<pre><code>
+node tools/social/probe.mjs --platform xueqiu --action hot
+node tools/social/probe.mjs --platform xueqiu --action quote --params '{"symbol":"SH000300"}'
+</code></pre>
+<p>期望：热榜约 195 ms / 20 条；<code>quote</code> 约 260 ms、<strong>单对象</strong>（端点标了 <code>single</code>，探活按 1 条报，不会误报空）。</p>
+<p>边界：不带 <code>xq_a_token</code> 是 <strong>400 不是 401</strong>（凭据被当必填参数）；<code>/statuses/hot/listV2.json</code> 必过 WAF（返回 200 + HTML，正文塞在 <code>&lt;textarea id="renderData"&gt;</code> 里）。</p>
+<h3>8. 财联社 <code>cls</code></h3>
+<pre><code>
+node tools/social/probe.mjs --platform cls --action roll
+</code></pre>
+<p>期望：约 144 ms，37 KB，20 条，<code>where=data.roll_data</code>。</p>
+<p>边界：靠自算签名 <code>sign = md5(sha1(按 key 字典序拼好的 query))</code>，每次请求重算；老路径 <code>/nodeapi/updateTelegraphList</code> 已 404，别回头。</p>
+<h3>9. 腾讯自选股 <code>westock</code>（MCP，形状不同）</h3>
+<p>它不是 REST，是一个 HTTP 端点跑 MCP 协议。三个动作分别是 <code>initialize</code>、<code>tools_list</code>、<code>tools_call</code>。</p>
+<pre><code>
+node tools/social/probe.mjs --platform westock --action tools_list
+node tools/stock/westock.mjs quote sh000300        # 更顺手的是这个专用 CLI
+</code></pre>
+<p>边界：令牌三天到期，脚本会自动刷新并只写 <code>tools/stock/.cache/token.json</code>；<strong>不会回写 WorkBuddy 的凭据文件</strong>。</p>
+<h3>10. 小红书 <code>xiaohongshu</code>（feed 通，API 死）</h3>
+<pre><code>
+node tools/social/probe.mjs --platform xiaohongshu --action feed
+</code></pre>
+<p>期望：约 1,500 ms，225 KB，<strong>31–35 条</strong>，<code>where=items</code>，<code>method=GET+SSR</code>。</p>
+<p>它怎么通的：<code>/api/sns/web/*</code> 全要 <code>x-s</code>/<code>x-t</code>（页面 JS 算的，本机不算），但 <code>/explore</code> 这个 <strong>HTML 页面是服务端渲染的</strong>，首页推荐流直接写在 <code>window.__INITIAL_STATE__.feed.feeds</code> 里。端点声明 <code>"via":"html"</code>，客户端 <code>html.mjs</code> 带 cookie 取页面、按括号配平剔掉 <code>new Map(...)</code>、把 <code>undefined</code> 换 <code>null</code>，再 <code>JSON.parse</code>。</p>
+<p>边界：</p>
+<ul>
+<li>只有首屏那批；翻页要 cursor 走 API，还是要签名。</li>
+<li>评论、点赞、搜索接口、<code>selfinfo</code> 一律 <code>fail('sign', …)</code>，不假装能读。</li>
+<li>页面结构一变就没有 <code>__INITIAL_STATE__</code>，那时直接报 <code>api:</code>，<strong>不返回空</strong>。</li>
+</ul>
+<h3>11. Hacker News</h3>
+<p>\平台              动作          结果          ms  条目  料在哪/层 hn              newest      通          912  20  hits {"n":1,"ok":1,"rate":1,"p50":912,"p95":912,"byLayer":{"ok":1}} 平台              动作          结果          ms  条目  料在哪/层 hn              top         通         2118  20  hits {"n":1,"ok":1,"rate":1,"p50":2118,"p95":2118,"byLayer":{"ok":1}} 期望：1,100–1,600 ms，约 16 KB，20 条，。免鉴权、免 cookie、免签名——这是加一家最省事的下限样本。</p>
+<p>边界：Algolia 的 points / num_comments 是快照不是实时；只有首页 20 条；默认 4000 字截断会把它压成 preview，所以端点上写了 。</p>
+<h2>四、错误层速查（看到这八个词就知道下一步做什么）</h2>
+<p>| 层 | 意思 | 下一步 | |---|---|---| | <code>input</code> | 我们自己的调用写错了（缺 host、path 不以 <code>/</code> 开头、动作名不存在） | 报错里会指到 <code>clients/&lt;平台&gt;/src/endpoints.mjs</code> 的哪一条 | | <code>api</code> | 平台说业务失败（信封里的 <code>code</code> 非 0），或者平台名/动作名不存在 | 看 <code>appCode</code> 与原文；<code>未知平台</code> 会列出已装的 10 家 | | <code>auth</code> | 缺凭据 / 凭据过期（401） | <code>node tools/secrets/cli.mjs set &lt;名字&gt; &lt;值&gt;</code>，报错里给了确切名字 | | <code>sign</code> | 签名或风控（403 带风控特征、412 WAF） | 要么补算法，要么换 cookie，要么走浏览器层 | | <code>budget</code> | 本地限流（30/min，桶 5）或平台 429 | 等；429 会连带 30 s 冷却，别硬打 | | <code>block</code> | 请求没到（网络/代理/DNS）或还在冷却期 | <code>block</code> 与 <code>auth</code> 是两件事，先分清再动手 | | <code>upstream</code> | 平台 5xx | 会自动重试一次（GET 或标了幂等的 POST），然后 5 分钟冷却 | | <code>runtime</code> | 我们自己的解析/代码炸了 | 看栈；截断体带 <code>__truncated</code>，不是数据丢了 |</p>
+<p>另外两个字段值得看：<code>status</code>（上游 HTTP 码，失败也带着）、<code>bytes</code>（响应字节数，突然变小就是平台改了）。</p>
+<p>---</p>
+<h2>五、今晚 20 分钟怎么走</h2>
+<p>按"不用钥匙的先走完，卡住的只记边界"这个顺序：</p>
+<p>1. <code>cover</code> + <code>probe</code> 两条命令看整体（30 秒）。 2. 匿名五发：B 站 <code>hot</code>、微博 <code>hot</code>、同花顺 <code>hot</code>、东财 <code>fast_news</code>、财联社 <code>roll</code>——看快慢、大小、条目数的差异。 3. 登录态四发：抖音 <code>hot</code>、小红书 <code>feed</code>、淘股吧 <code>hot</code>、雪球 <code>hot</code>。 4. 最慢的两个单独跑：抖音 <code>detail --params '{"aweme_id":"..."}'</code>（9–12 秒，走浏览器）和 <code>xiaohongshu feed</code>（1.5 秒，走 SSR）。 5. <code>maintain</code> 收尾，看简报里有没有"漂移"（曾经通、现在连挂两次）。</p>
+<p>想更省事：<code>node tools/social/lab3.mjs</code> 是 150 案自检，约 20 秒；<code>lab4.mjs</code> 是 300 案，约 40 秒。</p>
+<h2>六、不许做的（写操作清单）</h2>
+<p>这些动作在代码里有，但<strong>没标 <code>v:1</code>，也没有二次确认</strong>，跑一次就是真发出去：</p>
+<ul>
+<li>B 站：<code>like</code>（点赞）<code>coin</code>（投币）<code>triple</code>（一键三连）<code>relation</code>/<code>unfollow</code>（关注/取关）</li>
+<li>微博：<code>update</code>（发微博）<code>destroy</code>（删）<code>comment_create</code>（评论）</li>
+<li>小红书：<code>comment</code> <code>like</code></li>
+<li>X：<code>create_tweet</code>（发推）<code>oauth_token</code></li>
+<li>抖音：<code>share</code>（分享计数会变）</li>
+</ul>
+<p>要用的话，先在外面套一层"读原文 → 我确认 → 才发"。这条规矩是 aurabot 那次"QQ 空间瞎评论"留下的。</p>
+<p>---</p>
+<h2>七、加第 11 家要做什么（三文件、外部零改动）</h2>
+<pre><code>
+mkdir -p plugins/dsh-social/clients/&lt;新名字&gt;/src
+# 1) platform.json：key（必须等于目录名）/ label / auth / loss（至少 3 条）
+# 2) src/endpoints.mjs：一行一条，host 写裸域名（协议在 base 里）
+# 3) src/index.mjs + src/auth.mjs：要签名才写 auth，不要就 export 个空 prepare
+node tools/social/check.mjs            # 加载期校验：动作名、loss 条数、endpointCount
+node tools/social/probe.mjs --platform &lt;新名字&gt; --action &lt;动作&gt;
+</code></pre>
+<p>带 token 的平台只需在 endpoint 上加一行：<code>"secret":"ns/名字"</code>（头）或 <code>"secret":"ns/名字","secretIn":"query","secretParam":"key"</code>（query），然后 <code>node tools/secrets/cli.mjs set ns/名字 &lt;值&gt;</code>。引擎和别家都不用动。</p>
+<p>---</p>
+<h2>八、凭据在哪</h2>
+<p><code>F:\workspace\syne2\dist\social-middleware-2026-11-30\.secrets\vault.json</code>（跟包走，包内 <code>.gitignore</code> 已忽略 <code>.secrets/</code>）。</p>
+<pre><code>
+node tools/secrets/cli.mjs list        # 打码看有什么
+node tools/secrets/cli.mjs check       # 过期 / 该轮换 / 从没用过
+node tools/secrets/cli.mjs set ns/名字 &lt;值&gt; --rotate 90 --ttl 365
+node tools/secrets/cli.mjs get ns/名字 --show
+</code></pre>
+<p>cookie 不在金库里——它是<strong>状态</strong>不是凭据，在 <code>.social/cookies.json</code>，登录日期在 <code>.social/session-meta.json</code>，超过 21 天 <code>maintain</code> 会提醒。</p>
+<p>---</p>
+<h2>九、四件自检（改完任何东西都跑这四条）</h2>
+<pre><code>
+node tools/social/check.mjs       # 13 家 90 动作，加载期零问题
+node tools/social/test/selftest.mjs   # 34 通过 0 失败（L2 服务没起时 26/0，正常的）
+node tools/social/audit.mjs       # 15 项一致性，0 失败
+node tools/social/lab3.mjs        # 150 案，全过
+</code></pre>
+<p>今晚只需要前两条不出红，说明是平台侧变了，不是本地坏了。</p>
+<h2>打靶点（每天自动跑一遍，不用人判断）</h2>
+<pre><code>
+node tools/social/pulse.mjs          # 14 个点：每家一条主测点 + 关键平台一条副测点
+node tools/social/pulse.mjs --json   # 给程序读
+</code></pre>
+<p>它把每次结果写进 <code>.social/pulse.json</code>（留最近 30 次），只报三种变化：<strong>新坏</strong>、<strong>新好</strong>、<strong>变慢 50% 以上</strong>。 和上一次完全一样时，输出一行「和上一次一样」，不需要你判断。</p>
+<p>打靶点清单在 <code>tools/social/pulse.mjs</code> 顶部的 <code>TARGETS</code>，加一条就是加一个测点。 定时任务 <code>schedule-0200c565-7684-418f-9dbe-cd6325130881</code> 每天 09:30 跑， 规矩写在提示词里：出现新坏自己归层、自己修，修完跑 <code>check</code> 与 <code>selftest</code>，不许回头问人。</p>
+<h2>两条新通路（2026-12-01 深夜加，重启桌面端后工具层才认）</h2>
+<p><strong>B 站整条字幕：0.9 秒拿全文。</strong> 以前拿她视频的文字要走 whisper（21 分钟音频 4–6 分钟），现在有 AI 字幕的稿子直接走字幕链：</p>
+<pre><code>
+node -e "import('file:///F:/workspace/syne2/plugins/dsh-social/lib/loader.mjs').then(async({loadClients})=&gt;{const {makeEngine}=await import('file:///F:/workspace/syne2/plugins/dsh-social/lib/engine.mjs');const {makeSession}=await import('file:///F:/workspace/syne2/plugins/dsh-social/lib/session.mjs');const root='F:/workspace/syne2';const c=await loadClients(root);const e=makeEngine({root,session:makeSession({dir:root+'/.social'}),clients:c,config:{telemetry:false}});const r=await e.call('bilibili','subtitle',{params:{bvid:'BV1yf1QzXEpz'}});console.log(r.ok,r.body&amp;&amp;r.body.line_count,r.body&amp;&amp;r.body.chars)})"
+</code></pre>
+<p>更短的用法（重启后）：<code>bilibili_api</code> 直接传 <code>endpoint: 'subtitle'</code>, <code>params: {bvid: 'BV...'}</code>，返回 <code>body.text</code>（全文连读）与 <code>body.bullets</code>（<code>HH:MM:SS 一行一句</code>）。</p>
+<p>边界：没有字幕时它会报 <code>api</code> 层错误并说明原因（<code>allow_submit=false</code> 多半是充电稿），不返回空串。</p>
+<p><strong>抖音：坏档案自己换。</strong> <code>lib/dy.mjs</code> 加了 <code>autoFresh</code>（默认开）：页面标题含「验证码」且本次零响应时，自动换一个没用过的档案重试一次（<code>.tmp/dy-auto-N</code>，端口 <code>9227+N</code>）。所以抖音详情可以连着抓，不用人手清档案。仍然是：<strong>公开单条（有 id）能拿；主页最新列表拿不到（服务端对未关注者只给 19 条，注入 cookie 会直接触发验证码）。</strong></p>
+<h2>前置关卡（gate）</h2>
+<p>有些平台的签名是<strong>页面自己算的</strong>（抖音 <code>a_bogus</code>、小红书 <code>x-s</code>），把 cookie 拷到 headless 里注入会触发风控。这时用关卡：让它养一个真人登录过的档案，我们连它的调试端口。</p>
+<pre><code>
+node tools/social/gate.mjs open   &lt;平台&gt; --port 9240    # 起窗口，常驻；本人登录
+node tools/social/gate.mjs status &lt;平台&gt; --port 9240    # 端口活没活、登录判据逐条打勾
+node tools/social/gate.mjs sync   &lt;平台&gt; --port 9240    # 把 cookie 同步回 .social/cookies.json
+</code></pre>
+<ul>
+<li>档案位置：<code>%LOCALAPPDATA%\dsh-gate\&lt;平台&gt;</code>（必须放用户目录；工作区是 Low 完整性，Edge 在里面渲染不出页面）。</li>
+<li>抖音已备一个双击入口：<code>tools/social/gate-douyin.cmd</code>。<strong>必须本人双击</strong>——本会话进程是 Low 完整性，它拉起的窗口是白页。</li>
+<li>连上之后取数用 <code>tools/social/dy-attach.mjs --port 9240</code>（抖音主页翻页版的取数器）。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

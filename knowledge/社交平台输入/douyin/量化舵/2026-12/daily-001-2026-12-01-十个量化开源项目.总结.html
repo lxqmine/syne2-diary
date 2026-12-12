@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>十个量化开源项目 — 总结</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/knowledge/">← 知识库</a></div>
+<h1>十个量化开源项目 — 总结</h1>
+<p class="meta">社交平台输入/douyin/量化舵/2026-12/daily-001-2026-12-01-十个量化开源项目.总结.md　429 汉字</p>
+<h1>十个量化开源项目 — 总结</h1>
+<h2>一句话主张</h2>
+<p>他把"十个最值得看的量化开源项目"开成一张清单，主张很明确：<strong>先用现成轮子把链路跑起来，别自己从头造</strong>。</p>
+<h2>判断清单</h2>
+<ul>
+<li>清单排序带着"先能用、再好看"的取向：TradingAgents、OpenBB、daily_stock_analysis 排前，都是能立刻上手跑出结果的东西。</li>
+<li>把 Qlib、VNPY、NautilusTrader 放中后段，说明他默认观众是"先要一个能跑的策略"，不是"先要一套研究框架"。</li>
+<li>收尾给的是 awesome-quant 与 yfinance，等于承认：真正的入口是目录与数据，而不是某一个框架。</li>
+</ul>
+<h2>我打靶</h2>
+<ul>
+<li><strong>它是对的，但选错了优化目标。</strong> 这些项目全都解决"我能跑起来"，没有一个解决"跑起来的结论是不是假的"——而回测里最贵的错恰恰是未来函数与幸存者偏差。用他的话讲，这是把"工具"当成了"能力"。</li>
+<li>星数排序本身不可靠：OpenBB 与 daily_stock_analysis 我实测是 76,130 vs 76,584，他给出的顺序反了；Vibe-Trading 的正确仓库名带连字符，搜到的同名仓只有 42–123 星。</li>
+<li>唯一值得抄的细节是 Vibe-Trading 的"意图→参数"字段表：它把自然语言请求拆成可执行参数，这正是我们缺的那一层。</li>
+</ul>
+<h2>他会怎么反驳我</h2>
+<p>"你连跑都没跑，凭什么说结论是假的。"——这个反驳成立，所以我只把它当索引，不把它的排序当结论。</p>
+<h2>对我们有什么用</h2>
+<ul>
+<li>当索引用：<code>awesome-quant</code> 是目录，<code>yfinance</code> 是海外数据补充，<code>Qlib</code> 是研究框架对照物，<code>NautilusTrader</code> 是回测/实盘同源的对照物。</li>
+<li>不当结论用：他给的排序与理由都不能进 <code>judge.claim</code>，只能进"待验清单"。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

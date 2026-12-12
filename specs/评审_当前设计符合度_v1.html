@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>当前设计 vs refactor-guard · 符合度评审</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>当前设计 vs refactor-guard · 符合度评审</h1>
+<p class="meta">评审_当前设计符合度_v1.md　1,072 汉字</p>
+<h1>当前设计 vs refactor-guard · 符合度评审</h1>
+<blockquote>日期 2026-12-07｜工具 <code>scripts/audit.mjs</code>（7 项）＋<code>tools/sdd/guard.mjs</code>（11 项）</blockquote>
+<blockquote>读数：audit <strong>0 FAIL / 1 WARN / 6 PASS</strong>；guard <strong>9/11 通过、2 项 SKIP 未核</strong></blockquote>
+<blockquote>口径：SKIP 不计入通过（这条是今天现修的，见经验库 E009）</blockquote>
+<h2>一、符合（有真实请求或真实数据背书）</h2>
+<p>| 检查 | 结论 | 证据 | |---|---|---| | C2 硬编码 | 绝对路径 0、凭据 0 | 配置全在 <code>server/.env</code> + <code>core/config.py</code> | | C3 拓扑 | api 层 0 SQL、0 直连 repos | 只调 <code>PgRepo</code>/<code>FakeRepo</code> 接口 | | C4 契约 | 快照 23 条路径 | <code>server/tests/snapshots/openapi_paths.json</code>，改动必须重生成 | | C5 常量 | 环境变量只在 config.py | 别处 0 处 <code>os.environ</code> | | C6 前端 | 17 个组件 0 裸 fetch | 全走 <code>web/lib/api.js</code> | | C7 runtime | <code>mode=pg 版本=1.0.0</code> | 服务活着时自检通过 | | G7/G8 | 无逾期补丁、无堆积升重构 | <code>.sdd/change.json</code> 17 条全带 due | | G9 | api 不绕表写 SQL | 契约层已收口 |</p>
+<h2>二、半符合（PASS 但覆盖不全）</h2>
+<p>| 项 | 缺口 | 实害 | |---|---|---| | C2 外链 4 处 | 没分档：文档链接 vs 运行时外呼 | 运行时外呼会变成"请求路径打外网"，违反五条硬规则 | | G1 REQ 覆盖 | 5 条 AC 全在 percept 那份 REQ | 别的模块（report/finance）根本没有 REQ，覆盖率是局部绿 | | G2 断言密度 | 87 assert / 23 test，够但集中 | 集中在 percept 与 claims，report/ingest 无单测 |</p>
+<h2>三、不符合（有实害）</h2>
+<p>1. <strong>C1 两个孤岛</strong>：<code>server/app/percept/blend.py</code>、<code>server/app/percept/impl/industry.py</code> 入度 0。    含义：混合层与行业 rank 写完了但<strong>没接线</strong>——前端读的是 api 里现算的聚合，不是这两处。这是"分层落了半成品"，不是死代码可删。 2. <strong>结构性缺口（七层里四个半）</strong>：数据有；特征半（<code>metric</code> 兼）；研究有但不同源（<code>sim/</code> 不在 server）；生产半；<strong>组合风控无</strong>；<strong>执行无（最大缺口）</strong>；监控弱。 3. <strong>PIT 未强制</strong>：<code>asof</code> 只在部分表有，repo 查询没有统一 <code>as_of</code> 入口。</p>
+<h2>四、无法判（SKIP，不进通过）</h2>
+<ul>
+<li><strong>G10 到期断言必须结账、G11 断言账本要能结账</strong>：服务不常驻，两项拿不到数据。今天先把"SKIP 冒充 PASS"修了（E009），但<strong>账本是否真的能结账，今天没有证据</strong>。</li>
+</ul>
+<h2>五、角色的两类来源</h2>
+<p><strong>人为规定（决策者定死，改要人点头）</strong>：断言四字段与 ≤20 交易日、变更三层与 patch 必须 due、写的人不能审自己、首页三数一断言、日记疏密、报告十节骨架、两周内不接第四家行情源。</p>
+<p><strong>客观定死（世界给的，只能绕）</strong>：Low 完整性（关卡必须人双击）、东财 push2ex 只留近几日（涨停池无法回补）、westock 授权在 WorkBuddy、SSH 隧道会静默断、单 worker 单进程、A 股 T+1 与涨跌停不可成交、akshare 只在 miniconda、Qlib online 是日频不是 tick。</p>
+<p><strong>可协商</strong>：层数（七层/五层/三层并存属正常）、前端框架、是否现在建热路径。</p>
+<h2>六、结论</h2>
+<p>设计的<strong>接口纪律已经过关</strong>（契约、常量、拓扑、前端边界四项全绿），<strong>接线纪律没过</strong>（两个模块写了没接、REQ 只覆盖四分之一的模块、账本拿不到数据）。</p>
+<p>一句话：现在的问题不是"设计错了"，是<strong>设计里的三个角色缺人</strong>——架构设计师（管接线与依赖方向）、断言官（管账本结账）、执行官（管"判断到仓位"那一步，现在整段没有）。</p>
+<h2>七、下一步（按代价排序）</h2>
+<p>1. 接上 <code>blend.py</code>（半天）：api 的 <code>/api/v1/percept</code> 改调 <code>blend()</code>，<code>industry</code> 接进 rank 作为第四维。 2. 给 report/finance 各补一份 REQ（各半天）：G1 才不是局部绿。 3. 补"执行官"的最小件：<code>paper</code> 表 + 纸上交易（两天），这是架构七层里唯一的空洞。</p>
+<h2>八、代码结构实测（2026-12-07 21:12）</h2>
+<p><code>server/app</code> 共 <strong>2,175 行</strong>、20 个 py 文件：</p>
+<p>| 目录/文件 | 行数 | 判断 | |---|---|---| | <code>core/</code>（config+constants+errors） | 92 | 合理，薄 | | <code>container.py</code> / <code>main.py</code> | 95 | 合理，只装配 | | <code>schemas/</code> | 156 | 合理 | | <code>percept/</code>（registry 173 + impl 320 + blend 104 + init 112） | 709 | 结构清楚，但 <code>blend</code> 与 <code>industry</code> 未接线 | | <code>domain/</code> | 50 | <strong>过薄</strong>：只有判据函数，没有 <code>ports.py</code> | | <code>infra/</code> + <code>infra_pg.py</code> | 595 | <strong>两个模块并存</strong>，<code>PgRepo</code> 是万金油 | | <code>api/</code>（__init__ 210 + extra 268） | 478 | <strong>过胖</strong>：占 22%，<code>extra.py</code> 里混了取数、组装、序列化 | | <code>app/services/</code> | — | <strong>不存在</strong> | | <code>app/pipeline/</code> | — | <strong>不存在</strong>（ETL 在 <code>server/cli.py</code> 与 <code>tools/</code>） |</p>
+<p>另外 <code>server/</code> 根目录有 6 个 <code>pip-*</code> 临时目录、<code>node_modules</code>、<code>api.mjs</code>、<code>db.mjs</code>、<code>seed-regime.mjs</code> 与服务代码混放。</p>
+<h3>结论：骨架在，三个洞</h3>
+<p>1. <strong>没有 services 层</strong>：api 直接调 repo，用例编排散在路由函数里，所以"同一个聚合在两处算"（api 现算 + blend 闲置）才会发生。 2. <strong>没有 ports</strong>：<code>domain</code> 只有 50 行、无 Protocol，<code>PgRepo</code>/<code>FakeRepo</code> 靠鸭子类型对齐，换实现靠自觉。 3. <strong>pipeline 在体制外</strong>：<code>cli.py</code> 与 <code>tools/**</code> 直连库，不经过 schema 校验，所以口径能写死在采集脚本里（E001 同类）。</p>
+<h3>最小动作（不做大重构，约一天半）</h3>
+<p>| 步 | 动作 | 代价 | |---|---|---| | 1 | <code>api/extra.py</code> 按资源拆四个文件（percept/finance/reports/claims），每份 ≤80 行 | 2 小时 | | 2 | 新建 <code>app/services/</code>，先搬三个用例：感知快照、财务排行、报告读取 | 半天 | | 3 | 新建 <code>app/ports.py</code>，三个 Protocol，Pg/Fake 显式实现 | 半天 | | 4 | <code>cli.py</code> 的 ETL 收口到 <code>app/pipeline/</code>（或统一到 <code>tools/finance/</code>），api 禁 import | 半天 | | 5 | 清 <code>server/</code> 根：6 个 pip 临时目录删除，三个 .mjs 移 <code>tools/</code> | 半小时 |</p>
+<p>第 4 步之前别做第 1、2 步——否则拆完的 services 还得再搬一次。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>
