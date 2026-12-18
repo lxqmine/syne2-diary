@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>部署记录</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>部署记录</h1>
+<p class="meta">部署记录.md　136 汉字</p>
+<h1>部署记录</h1>
+<blockquote>一行一次：日期｜服务｜版本/提交｜改了什么｜怎么验的｜失败怎么回滚。</blockquote>
+<blockquote>规矩在 <code>agent-specs/SOP_服务部署_v1.md</code>。</blockquote>
+<p>| 日期 | 服务 | 版本/提交 | 改了什么 | 验证 | 回滚 | | --- | --- | --- | --- | --- | --- | | 2026-12-15 | syne-hub | 无版本号（bin/serve.mjs） | 从 nohup 切到 systemd（<code>syne-hub.service</code>，Restart=always，journald） | <code>is-active</code>=active、<code>is-enabled</code>=enabled、<code>curl localhost:8080/health</code> 返回 ok | <code>systemctl disable --now syne-hub</code> 再 <code>nohup node bin/serve.mjs &amp;</code> | | 2026-12-15 | 主机防火墙 | — | <code>ufw allow 22/tcp</code> + <code>ufw enable</code>（只留 22） | <code>ufw status</code> active，22/tcp ALLOW | <code>sudo ufw disable</code> | | 2026-12-15 | syne PG 备份 | syne-20261215-0826.dump（110MB） | 每日 03:30 <code>pg_dump -Fc</code> → <code>/home/ubuntu/backups</code>，保留 14 天 | 首次跑通；恢复演练到 <code>syne_restore_test</code> 出 public 11/raw 9/metric 5/md 4/judge 3 张表，PASS | 删 cron 行即可；备份文件只增不删（14 天后自动清理） | | 2026-12-15 | syne 只读账号 | <code>syne_ro</code> | 新开非超级只读角色，SELECT-only，默认权限覆盖未来新表；连接串在 <code>server/.env.ro</code>（600） | <code>has_table_privilege('syne_ro','raw.quote','select')</code>=t，insert=f | <code>DROP ROLE syne_ro;</code>，回收 <code>~/.env.ro</code> |</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

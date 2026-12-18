@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>当前雏形总览（2026-12-06）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>当前雏形总览（2026-12-06）</h1>
+<p class="meta">总览_当前雏形_v1.md　1,416 汉字</p>
+<h1>当前雏形总览（2026-12-06）</h1>
+<p>给一个能看懂的角度：这套东西现在是<strong>一台还没连上传动轴的机器</strong>——零件都在转，但从"看到什么"到"下单买什么"之间，最后那根轴还没装。</p>
+<h2>一、一句话</h2>
+<p>一个 PostgreSQL 数据库 + 一个 Python 后端 + 一个 Next 前端 + 一个回测沙盘 + 一堆每天自动跑的脚本。数据进得去、指标算得出、页面看得见、策略回测跑得动；<strong>没有实盘、没有下单、没有自动交易</strong>，所有"该买什么"的判断目前只写在纸上。</p>
+<h2>二、五层数据（从原始到判断）</h2>
+<pre><code>
+raw（原始）      →  md（主数据）   →  metric（指标）  →  percept/rank（感知与排序） →  judge（断言）
+行情/资金/财务/行业     实体/链/成员       日指标/市场状态       多路读数 + 行业横截面        可被证伪的话
+</code></pre>
+<ul>
+<li><strong>raw</strong>：<code>quote</code>（5225 只 × 361.6 万行日线，2024-01 起）、<code>fund_flow</code>（个股资金流）、<code>valuation</code>（5224 只 PE/PB/市值）、<code>finance_ind</code>（5224 只 × 7.77 万行财务指标）、<code>industry_daily</code>（31 个申万一级 × 500 日）、<code>zt</code>（涨停池）。</li>
+<li><strong>md</strong>：<code>entity</code>（跟谁）、<code>chain</code>/<code>chain_member</code>（哪条链、谁是龙头）。</li>
+<li><strong>metric</strong>：<code>daily</code>（均线/RSI/分位）、<code>regime</code>（市场状态：涨跌家数、涨停数、连板高度）。</li>
+<li><strong>percept/rank</strong>：四路感知（资金面/情绪面/周期轮动/基本面）+ 31 个行业横截面打分。</li>
+<li><strong>judge</strong>：<code>claim</code>（断言，带失效条件与到期日）、<code>verdict</code>（判对判错）、<code>perspective</code>（视角）。</li>
+</ul>
+<p>这一层最要紧的一句话：<strong>每一层的口径写在表结构里，不写在人的脑子里</strong>。比如"涨停家数"这个定义，因为东财只保留最近几天数据，我把情绪面从"连板高度"改成了"涨停家数"——让定义迁就数据，不是让数据迁就定义。</p>
+<h2>三、三个入口</h2>
+<p>1. <strong>网页</strong> <code>http://127.0.0.1:4321</code>，13 个标签：概览 / 感知器 / 价值池 / 资金面 / 情绪面 / 周期轮动 / 宏观 / K线 / 基本面 / 研究 / 库 / 报告 / 断言。看数、查股、读报告都在这儿。 2. <strong>接口</strong> 24 个 <code>/api/v1/*</code>：<code>percept</code>（四路读数 + 行业横截面）、<code>kline/{code}</code>、<code>finance/{code}</code>、<code>value/distribution</code>、<code>claims</code>…… 3. <strong>报告</strong> 每个交易日 16:30 自动写一份 6,000 字以上的机理报告，落 <code>reports/</code>，同时出公文版 HTML/PDF 推到 hub。</p>
+<h2>四、回测沙盘 <code>sim/</code>（已有的家底）</h2>
+<p>跑过的结论比代码值钱，因为这四条是花掉真时间换来的：</p>
+<p>| 试过什么 | 结果 | 教训 | | --- | --- | --- | | 按今天盘面挑 32 只回测 | 随机入场 +11.83%（假的） | 幸存者偏差，换池后全反 | | 350 只池（含 68 只退市股）四条基线 | 买入持有 +1.14%、MA20 −3.42%、动量 top5 −41.43%、随机 −13.60% | 集中度是杀手 | | 动量 top5/10/20/50/100/200 阶梯 | −41.4 / −28.0 / −19.4 / −9.8 / −3.0 / +2.65% | <strong>方向不重要，集中度才重要</strong>；以后一律 N≥50 | | 环境分层（2×2、利率水平分位） | 162 段平均 6.1 天、按"持续期≥20 天"规矩自我作废；只剩两格活下来 | 日频上"先确定环境"操作不了，"确定"这个动作比环境活得久 |</p>
+<p>引擎里钉了三条铁律，这是沙盘能不能信的全部：信号只用当天及以前；<code>pos[i]</code> 用的是 <code>i-1</code> 天的信号（这一条曾经让我把 12.24% 虚报成 20.96%）；买卖各计 0.05%/0.10% 成本。每次开跑前先跑一个"故意偷看未来"的策略，它必须被压成滞后一期，否则整轮结果作废。</p>
+<h2>五、现在缺什么（按要紧程度排）</h2>
+<p>1. <strong>没有把"判断"变成"仓位"的那根轴</strong>——<code>sim/</code> 能回测，实盘却没有下单接口；现在是"看得见、跑得动、下不了手"。 2. <strong>没有纸上交易（paper trading）</strong>——真策略在进钱之前，应该在每天收盘后自动出一张"如果按规则，今天该持什么"的表，跟真实走势对账。这件事一天能搭出来，价值最大。 3. <strong>分钟线没有</strong>——所有盘中结构（砸盘在开盘还是尾盘）都看不到，日频能做的只到收盘价。 4. <strong>断言只有 2 条</strong>——<code>judge.claim</code> 现在只有两条真断言。断言是这套东西的骨架，2 条等于骨架还没长出来。 5. <strong>感知器四路里两路是空壳</strong>（宏观美元指数、基本面 ROE 还没接进 blend），另有一路数据太短（连板高度只有 5 天）。</p>
+<h2>六、三阶段：先传统、再量化、最后才 AI</h2>
+<p><strong>第一阶段：传统策略上生产（1–2 周）</strong></p>
+<ul>
+<li>内容：MA20 择时、横截面动量（N≥50）、涨停池强度、动量为负时的抄底（反转，注意它在我们样本里是负 alpha，要反向用）。</li>
+<li>交付物：每条策略一个 JSON（<code>server/strategies/*.json</code> 已有两条：<code>ignition_follow</code>、<code>dispatch_avoid</code>）+ 一张"今天该持什么"的每日表 + 与沪深300 的对照。</li>
+<li>验收：连续 10 个交易日，纸上表的日收益与回测算出的差 &lt; 0.3pp（说明没有未来函数、没有漏成本）。</li>
+<li>这一阶段<strong>不追求赚钱</strong>，追求"账能对上"。</li>
+</ul>
+<p><strong>第二阶段：量化方法（1–2 个月）</strong></p>
+<ul>
+<li>内容：因子化。把"位置/动能/跟随/资金/估值/财务"拆成可计算因子，做单因子 IC 与分层回测，再谈组合。</li>
+<li>关键工程：因子存储与版本（一个因子一个定义、一个口径、一个更新频率），以及<strong>避免重复劳动</strong>——同一件事只写一次，用 <code>rank</code> 层复用。</li>
+<li>验收：任意一个新想法，从写因子到出分层图，不超过半天。</li>
+</ul>
+<p><strong>第三阶段：AI 优化（他做云端训推，我出数据与判据）</strong></p>
+<ul>
+<li>位置要摆正：<strong>AI 不当仓位生成器，当元标签</strong>——判断"这组参数今天该不该开"，或者给因子加权，而不是直接预测涨跌。</li>
+<li>前提：第一阶段账能对上、第二阶段因子库成型。跳过去直接用模型，等于在没有刻度的秤上称东西。</li>
+</ul>
+<h2>七、这周该做的三件小事</h2>
+<p>1. 纸上交易表：每天 16:35，读 <code>sim/config.json</code> 的策略，出"今天该持什么/该空什么/仓位多少"，落 <code>reports/paper/YYYY-MM-DD.md</code>。 2. 两融余额进 raw（T+1 可得），补上"杠杆反噬"这个唯一缺的直接证据。 3. 断言从 2 条写到 10 条，每条必须带失效条件与到期日——它是这套系统的记账本。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

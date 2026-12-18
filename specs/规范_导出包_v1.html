@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>导出包规范 v1</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>导出包规范 v1</h1>
+<p class="meta">规范_导出包_v1.md　790 汉字</p>
+<h1>导出包规范 v1</h1>
+<blockquote>一条规矩：<strong>别人拿到这个 zip，不问我们任何问题，就能跑出同样的东西。</strong></blockquote>
+<blockquote>凡是需要"去问原作者要个环境变量/改个路径/装个依赖"的包，都算没导出。</blockquote>
+<h2>1. 什么值得导出</h2>
+<p>只导<strong>别人能独立复用</strong>的东西，三类：</p>
+<p>| 类 | 例子 | 判据 | |---|---|---| | 契约包 | <code>report-kit</code>、<code>refactor-guard</code> | 对面 agent 读完就知道怎么做，不用看我们的源码 | | 可算件 | 取数脚本、检查器、公式实现 | 零依赖或依赖写清，输入输出都是文件 | | 证据包 | traces、盲测记录、样本数据 | 用来量"复现到什么程度"，不是用来读的 |</p>
+<p><strong>不导</strong>：整个仓（那是镜像不是包）、含密钥的脚本、需要本地数据库才跑得动的东西、只有我们能解释的判断。</p>
+<h2>2. 目录长什么样</h2>
+<pre><code>
+&lt;pack&gt;/
+  MANIFEST.json         ← 工具生成，不许手写
+  README.md             ← 这是什么、怎么跑、已知限制（三段，别写成长文）
+  paste-to-agent.md     ← 入口：一段可以直接粘给对面 agent 的完整指令
+  ...                   ← 真正的载荷：脚本 / 模板 / schema / 样例
+</code></pre>
+<p><code>paste-to-agent.md</code> 是硬要求。<strong>没有这一份的包，等于把一堆文件扔给对方。</strong></p>
+<h2>3. 五条硬规矩</h2>
+<p>1. <strong>文件名全 ASCII。</strong> 中文文件名过 CDN / 换系统就会乱码（实测 Windows zip 里 <code>把这段给它.md</code> 变成 <code>����θ���.md</code>）。 2. <strong>零依赖优先。</strong> node 就只用标准库，python 就只用标准库。用不了才写进 <code>requires</code>，并说清装什么、多大概率失败。 3. <strong>不许有绝对路径。</strong> <code>F:\workspace\...</code> 一律换成相对路径或 <code>--out</code> 参数。 4. <strong>不许有密钥。</strong> token / cookie / password 一个字都不能进包；要有就写"自己填"，并给一份 <code>*.example</code>。 5. <strong>取不到就写缺口，不补 0。</strong> 这条继承自报告规矩：缺数据是信息，编数据是污染。</p>
+<h2>4. 怎么打</h2>
+<pre><code>
+node tools/pack/export.mjs agent-specs/pack/report-kit \
+  --name report-kit --version 1.1.0 \
+  --purpose "每日机理报告的可移植契约" \
+  --limits "fetch 依赖东财/新浪公开接口；verify 只查形式不查结论"
+</code></pre>
+<p>它会：</p>
+<p>1. 体检（ASCII、密钥、绝对路径、入口存在、体积） 2. 写 <code>MANIFEST.json</code>（含每个文件的 sha256 前 16 位） 3. 打 <code>dist/&lt;name&gt;-v&lt;version&gt;.zip</code> 4. 有问题默认<strong>不打包</strong>，<code>--force</code> 才硬打并把 warning 记进 MANIFEST</p>
+<h2>5. MANIFEST.json 必填字段</h2>
+<p>| 字段 | 为什么 | |---|---| | <code>name</code> / <code>version</code> / <code>builtAt</code> | 同一份包改一次就升版本，别用日期当版本 | | <code>entry</code> | 对面第一眼看哪个文件 | | <code>requires</code> | 环境下限，写清 <code>node&gt;=18</code> 这种可判的 | | <code>files[]</code> | 路径 + 字节 + sha256；用来判"我拿到的是不是你以为的那份" | | <code>limits</code> | <strong>已知限制</strong>。这一栏空着的包，默认当成没测过 |</p>
+<h2>6. 版本怎么升</h2>
+<ul>
+<li><code>patch</code>：只改文档、改措辞</li>
+<li><code>minor</code>：加脚本、加样例、修 bug 但不改契约</li>
+<li><code>major</code>：改 <code>facts.schema.json</code>、改 PARAMS 的默认算法、改入口流程</li>
+</ul>
+<p><strong>升 major 时要附一份 <code>MIGRATION.md</code></strong>，写清"上一版跑出来的东西，这一版会差在哪"。</p>
+<h2>7. 验收：导出方自己先做一遍</h2>
+<p>打完包，解到<strong>另一个目录</strong>，只照 <code>paste-to-agent.md</code> 做，不翻源码。三条过不了就不算导出成功：</p>
+<p>1. 它能跑出 <code>facts.json</code>（或用样例）； 2. 它能写出报告并通过 <code>verify.mjs</code>； 3. 它的 trace 和我们那份比，四项一致率 ≥2/4（≥3/4 算好）。</p>
+<h2>8. 现状登记</h2>
+<p>| 包 | 版本 | 状态 | 备注 | |---|---|---|---| | <code>report-kit</code> | 1.1.0 | 已导出 | 16 文件 35 KB；盲测两 session 4/4 收敛 | | <code>report-kit</code> 旧版 | 1.0.0 | 作废 | 中文文件名 + 无 MANIFEST，已删 | | <code>refactor-guard</code> | 1.0.0 | 已导出 | 12 文件 25 KB；中文文件名走 <code>--slug</code>；<strong>经验库没随包</strong>（在 syne2 侧，待补） |</p>
+<p>新增包在这里加一行，别口头说"打过了"。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

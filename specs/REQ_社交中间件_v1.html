@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>需求：社交中间件（agent ↔ 外部平台）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>需求：社交中间件（agent ↔ 外部平台）</h1>
+<p class="meta">REQ_社交中间件_v1.md　2,402 汉字</p>
+<h1>需求：社交中间件（agent ↔ 外部平台）</h1>
+<blockquote><strong>SUPERSEDED（2026-11-30）</strong>：本文已被 <code>REQ_社交中间件_v3.md</code> 取代，仅作历史留档。里面的 token 位置、模块目录、能力来源都以 v3 为准——不要按本文实现。</blockquote>
+<p>本文只写"要什么"，不写"怎么做"。设计见 <code>DESIGN_社交中间件_v1.md</code>。 一句话：<strong>它是一个转换器，不是一个采集器。</strong> 采集是手段，转换是职责。</p>
+<p>---</p>
+<h2>一、角色</h2>
+<p>中间件站在两侧之间：</p>
+<ul>
+<li>一侧是<strong>本地 agent</strong>（当前只有 DSH，未来别家 agent 用简单转换器接入）。</li>
+<li>一侧是<strong>外部平台</strong>（网站、软件、以及别人的 agent——后者先占位）。</li>
+</ul>
+<p>它不生产内容，也不替 agent 做判断。它只负责：把 agent 的一个意图，翻成某个平台能懂的一次请求；把平台的回包，翻成所有 agent 都能读的一种形状。</p>
+<p>---</p>
+<h2>二、五个组件（用户定义，本文件沿用）</h2>
+<pre><code>
+agent ─▶ ①输入适配器 ─▶ ②输入协议 ─▶ ③转换主体 ─▶ ④输出协议 ─▶ ⑤输出适配器 ─▶ 平台
+                     （东侧）        （核心）        （西侧）
+</code></pre>
+<p>| 组件 | 职责 | 本期状态 | | --- | --- | --- | | ① 输入适配器 | 把别家 agent 的形状翻成本中间件的形状（DSH 工具、CLI、MCP、ACP、传统 REST） | DSH 工具 + CLI 已实现；MCP/ACP 占位 | | ② 输入协议 | 中间件自己对外说的话（HTTP JSON + SSE） | 本期只做 HTTP；WebSocket 占位 | | ③ 转换主体 | 注册表、动作分派、鉴权选择、限流、错误分层、结果整形 | 引擎已有，注册表要补 | | ④ 输出协议 | 与平台对话的方式（HTTP / 需签名 / 需浏览器 / 需 token） | 已在各平台适配里 | | ⑤ 输出适配器 | 每个平台一份：怎么取、怎么解、怎么判失败 | 已有九家 |</p>
+<p><strong>东西对称</strong>：输入侧和输出侧各有一个适配器层，中间夹着协议与主体。这样加"一种 agent"和加"一个平台"是同一件事——都只是加一个适配器。</p>
+<p>---</p>
+<h2>三、功能需求</h2>
+<p><strong>FR-1 输入侧可插拔。</strong> 接入 DSH、CLI、MCP、ACP、传统 REST，只写适配器，不改主体。适配器只做两件事：翻译入参、翻译错误；不许做平台判断。</p>
+<p><strong>FR-2 接口协议以 HTTP 为主。</strong> 一个前缀 <code>/x/v1</code>，JSON in/out；事件用 SSE（<code>GET /x/v1/events</code>）。WebSocket 只留位置：端点预留、路由表里标 <code>ws: planned</code>，不实现。</p>
+<p><strong>FR-3 转换主体是唯一入口。</strong> 所有调用走 <code>engine.call(platform, action, params)</code>。CLI、插件、standalone、适配器全部只调它，不许绕过。</p>
+<p><strong>FR-4 注册表先于能力。</strong> 平台必须先注册（<code>platform.json</code> 可被扫到）才能被调用；注册里必须声明 <code>actions[]</code>、<code>side_effect</code>、<code>auth</code>、<code>needs</code>、<code>health</code>。未注册的 <code>platform</code> 直接 404，不是 500。</p>
+<p><strong>FR-5 只读优先。</strong> 本期 <code>side_effect</code> 只允许 <code>none</code>。写动作（发帖、点赞、评论）<strong>在协议里留字段、在代码里留开关、在注册表里留位置</strong>，默认关闭，打开需要显式二次授权。</p>
+<p><strong>FR-6 双向是路线不是本期。</strong> 读 → 写 → 真全双工（WS）三步走。本期只做读，但事件通道要按"将来会有上行"来设计（事件带 <code>direction</code> 字段）。</p>
+<p><strong>FR-7 配置三层。</strong> <code>profile</code>（哪个部署、开哪些平台）／<code>bundle</code>（能力包，一组平台+一组动作）／<code>patch</code>（运维覆盖，按 key 合并、幂等、可回滚）。常量与环境变量分离：<strong>常量进代码，可变进配置，密钥进 token 文件</strong>，三者不许混。</p>
+<p><strong>FR-8 可观测。</strong> 每次调用落一条记录：<code>ts / platform / action / 耗时 / 状态 / 错误层 / 是否命中缓存</code>。日志里<strong>不许</strong>出现 cookie、token、Authorization 全值。</p>
+<p><strong>FR-9 三种形态同源。</strong> 插件形态（跑在 DSH 里）、standalone 形态（<code>node standalone/serve.mjs</code>）、库形态（<code>import { makeEngine }</code>）。三者共用一份引擎，返回逐字节一致。</p>
+<p><strong>FR-10 平台清单（本期）。</strong> 哔哩哔哩、小红书、抖音、微博、X、腾讯视频、爱奇艺、YouTube、自选股（westock）。前四个是主战场，后五个是覆盖。</p>
+<p>---</p>
+<h2>四、非功能需求</h2>
+<p><strong>NFR-1 可维护</strong>：加一个平台 = 加一个目录 + 一份 <code>platform.json</code> + 一个 <code>index.mjs</code>，<strong>不改主体、不改协议、不改适配器</strong>。加一种 agent = 加一个适配器文件。</p>
+<p><strong>NFR-2 易用</strong>：别人拿到它，三十行 README 内能跑通"取微博热搜三条"；<code>openapi.json</code> 能被自动生成 client。</p>
+<p><strong>NFR-3 安全</strong>：token 单副本（<code>.social/api-token.txt</code>），只走 <code>Authorization: Bearer</code>，不进 URL、不进日志；cookie 存档与业务代码分离。</p>
+<p><strong>NFR-4 稳定</strong>：单平台并发上限 1、全局队列上限 N；限流（每分钟/每小时两档）；平台 5xx 退避重试 ≤2 次；浏览器实例单例并带租约。</p>
+<p><strong>NFR-5 可测</strong>：所有平台适配都要能在<strong>无网络</strong>下用 fixture 跑通；主体与协议层测试不依赖任何真实平台。</p>
+<p><strong>NFR-6 可降级</strong>：没有 <code>webServer</code> 就只注册工具；没有 cookie 就 <code>auth:</code> 而不是崩；没有浏览器就 <code>browser:</code> 并提示装法。</p>
+<p>---</p>
+<h2>五、日常使用的六个侧面（模拟，用来找难点）</h2>
+<p><strong>S1 我自己用（DSH 里一句话）。</strong> "微博热搜前三条什么"。期望：一句话内出结果，错了说清是哪一层错（没 cookie / 被风控 / 平台改版），不吞错。 粒度：一次调用、一条结果。</p>
+<p><strong>S2 定时任务用（CLI，无人看）。</strong> 03:00 扫七个账号看有没有新增。期望：<strong>失败必须能被下次发现</strong>——写一个 fail 标记，而不是静默当"无新增"。这是我踩过的真坑（列表只回一屏时判成"无新增"）。</p>
+<p><strong>S3 别的 agent 用（adapters）。</strong> 另一个 agent 只有工具表，没有我的代码。期望：它读 <code>capabilities</code> 就知道能做什么、要不要 token；调用失败能靠 <code>layer</code> 决定重试还是找人。</p>
+<p><strong>S4 别人用（外部消费者）。</strong> 朋友拿一个 token 调 <code>/x/v1/call</code>。期望：他不需要知道我有九个平台、哪个要 cookie；越权、超频、参数错，各自回不同的错误码。</p>
+<p><strong>S5 我调试（单点 curl）。</strong> 平台改版了，我要在三十秒内定位是"取不到"还是"解不出"。期望：<code>/x/v1/call</code> 支持 <code>debug=1</code> 回原始状态码与前 1KB 原文（脱敏）。</p>
+<p><strong>S6 我扩展（加小红书）。</strong> 期望：只写目录，不改任何已有文件；写完后 <code>capabilities</code> 自动多一条，巡检提示词里加一行就行。</p>
+<p>---</p>
+<h2>六、难点与可能的 bug（预演，按"会发生"排序）</h2>
+<p>| # | 现象 | 根因 | 对策（需求层就要定） | | --- | --- | --- | --- | | 1 | 静默返回空数组，被上层当成"无新增" | 平台风控回 412/空体，适配器当成功 | 空结果与失败必须可区分：<code>ok:true, empty:true</code> vs <code>ok:false, layer</code> | | 2 | cookie 过期表现为"数据为空" | 未登录时平台仍回 200 | 每个平台声明 <code>health</code>，过期走 <code>auth:</code> | | 3 | 加了写动作后，读被限流挤死 | 读写共用配额 | 读写分桶：读桶 ≥ 写桶，写桶独立排队 | | 4 | 浏览器实例互相抢 | 单例 + 多并发 | 租约：一次只发一个，队列等 | | 5 | 平台改版，字段消失 | 结构漂移 | 适配器必须显式校验必需字段，缺了抛 <code>upstream:</code> | | 6 | 同一请求重复抓 | 无缓存或缓存键错 | 缓存键含 <code>platform+action+params+cookie指纹</code>；只读才缓存 | | 7 | 分页死循环 | <code>has_more</code> 永远 true | 翻页必须带"游标不前进即停"的守卫 | | 8 | 中文乱码 / 截断 | GBK 控制台、<code>s+=chunk</code> | 统一 <code>Buffer.concat</code> + 全链路 UTF-8 断言 | | 9 | token 泄漏进日志 | 打印了请求头 | 日志脱敏器统一走一层，禁止直出 headers | | 10 | 配置覆盖失效 | profile/bundle/patch 双写者 | 复用"副本与覆盖"规范：按 key upsert、最后写者可见、冲突报告 | | 11 | 事件流重连重复消费 | 无 Last-Event-ID | SSE 必须支持 <code>Last-Event-ID</code>，否则不叫事件流 | | 12 | 一个慢平台拖垮整体 | 单进程串行 | 每平台独立队列 + 全局超时 + 熔断（连续 3 次失败进冷却） |</p>
+<p>---</p>
+<h2>七、验收（可核的八条）</h2>
+<p>1. 无 token 调 <code>/x/v1/call</code> → 401；有 token → 200。 2. <code>capabilities</code> 能列出九个平台与每个平台的动作数，且无 <code>side_effect != none</code>。 3. 未注册平台 → 404 且错误层 <code>input</code>。 4. 平台风控（412）→ <code>auth:</code>；平台 5xx → <code>upstream:</code> 且可重试标记为真。 5. CLI 与 HTTP 对同一请求返回一致（结构相等、错误层相同）。 6. 关掉 DSH，standalone 仍能跑通 S1。 7. <code>agents/mini</code> 装上适配器后，能自己调 <code>social_weibo_hot</code> 并回答"热搜前三条是什么"。 8. 断网跑 fixture 测试，九个平台的适配层全绿。</p>
+<p>---</p>
+<h2>八、不做</h2>
+<ul>
+<li>不做内容审核、不做情感分析、不做推荐。</li>
+<li>不做账号托管（不存密码，不代登录；cookie 由用户自己给）。</li>
+<li>不做写动作（本期）；不做 WebSocket（本期）。</li>
+<li>不做多租户与权限位（一个 token，一个部署）。</li>
+</ul>
+<p>---</p>
+<h2>九、维护者面（新增）</h2>
+<p>这个工具需要一个<strong>专门的维护者</strong>（现阶段是我，长期是接手的人）。维护者不写平台适配，他每天只问三件事：<strong>它现在活着吗、哪里在变坏、我该先动哪一处。</strong> 所以工具必须自带一个"信息面"，不能靠读源码或翻会话记录。</p>
+<p><strong>FR-11 三类信息，各有归属：</strong></p>
+<p>1. <strong>状态快照</strong>（现在是怎样）：注册了哪些平台、每个平台声明了几个动作、鉴权档位、cookie 文件多旧、有没有平台处于冷却。 2. <strong>调用记录</strong>（发生过什么）：每次调用一行，含时间、平台、动作、耗时、结果、错误层。<strong>只记元数据，不记参数与内容</strong>——参数里可能有他的搜索词，内容里可能有别人的话。 3. <strong>判断建议</strong>（我该怎么办）：不是原始数据的堆砌，而是三到五条结论，例如"抖音连续 3 次 <code>auth:</code>，疑似 cookie 过期""小红书 p95 已到 40 秒，建议降并发""本周 <code>empty:true</code> 占比从 2% 升到 11%，可能静默失效"。</p>
+<p><strong>FR-12 维护者不读日志文件。</strong> 日志是给机器与追溯用的；维护者看的是一个<strong>简报</strong>（CLI 一条命令、或每天推一次）。简报必须能在无网络、无 DSH 的情况下生成——它读的是本地记录，不是实时抓取。</p>
+<p><strong>FR-13 变更可见。</strong> 注册表变了（加平台、改动作、关动作）、配置变了（限流、TTL）、token 换了，都要在简报的"自上次以来变了什么"里出现。<strong>没有变更记录的工具，维护者只能靠记忆，而记忆一定会漏。</strong></p>
+<p><strong>验收补充：</strong> 9. <code>maintain --json</code> 在一台断网机器上能出完整简报（平台清单 + 错误分布 + 建议）。 10. 简报里任何一条建议都必须指出依据（哪个平台、哪个数、哪段时间），不许出现"建议关注"这种没有落点的话。 11. 日志里搜不到 cookie / token / Authorization 的任何片段（用 <code>grep -c "eyJ"</code> 与 <code>grep -c "SESSDATA"</code> 断言为 0）。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

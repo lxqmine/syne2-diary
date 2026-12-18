@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>150 案：三阶段实测（2026-11-30）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>150 案：三阶段实测（2026-11-30）</h1>
+<p class="meta">实验_150案_v1.md　935 汉字</p>
+<h1>150 案：三阶段实测（2026-11-30）</h1>
+<p>按你要的三段跑：先地毯式铺开，再点对点挖深，最后混合打。输入输出在 <code>dist/lab2-2026-11-30/</code>（<code>all.json</code> + <code>report.md</code>），主体未改。</p>
+<p>| 阶段 | 案数 | 通过 | 失败 | 说明 | |---|---|---|---|---| | A 地毯式（不同粒度） | 50 | <strong>50</strong> | 0 | 10 家 × 5 条属性：key/目录名一致、label 非空、auth 形态合法、loss ≥4、endpointCount 与真实条数一致。全本地，不联网。| | B 点对点（深度优先） | 50 | 43 | <strong>7</strong> | 10 个假场景（200 正常/200 空/401/403/429/500/网络抛错/怪信封/超长体/业务码非 0）× 5 条断言，用<strong>假 fetchImpl 走真引擎</strong>。| | C 复杂混合 | 51 | <strong>51</strong> | 0 | 10 家真平台各打一次、各连打两次（查一致性）、同平台并发 5 次、假客户端与真平台同引擎、20 次 1ms 超时、9 次参数乱填。|</p>
+<h2>一、被打出来的真缺陷（只有两条，但都是要修的）</h2>
+<p><strong>缺陷 1：429 与 5xx 被当成成功。</strong> <code>engine.mjs</code> 只判 412（WAF）、432（anti-bot）、401、403；429 和 5xx 落到"看信封"那一步，信封里没有 <code>code</code> 就是 <code>ok: true</code>。实测：429 → <code>ok: true</code>、500 → <code>ok: true</code>、不抛错。</p>
+<p>后果不是"少报一个错"，是<strong>限流与上游故障被记成成功</strong>：维护者简报会看到漂亮的成功率，趋势是假的，而你已经把"成功率"当判据用了。REQ v3 里写的五层（auth/input/runtime/upstream/budget）里，<strong>budget 与 upstream 这两层其实没接上</strong>。</p>
+<p><strong>缺陷 2：响应体超 4,000 字的截断只对字符串生效。</strong> 代码是 <code>typeof data === "string" &amp;&amp; data.length &gt; 4000</code>，而九家平台的响应都解析成对象了，所以对象体整条原样返回。实测：塞 6,000 字的体，回来 <code>body=6008</code>。</p>
+<p>这条更阴：我在 SE 口径文档 §三 和十家 <code>loss</code> 里都写了"响应体超 4000 字截断"。<strong>那是没验过的声明</strong>，今天被自己的测试打掉。</p>
+<h2>二、探针自身犯的两次错（比缺陷更值钱）</h2>
+<p>1. <strong>第一版"150 全过"是假的。</strong> B 段用带 <code>invoke</code> 的假客户端，而引擎规则是"有 <code>invoke</code> 就整条交给客户端"——于是引擎一行代码都没执行，测到的是空壳。改成假 <code>fetchImpl</code> 才真的走进去。 2. <strong>第二版把断言写成了记录。</strong> <code>expect</code> 字段存了、<code>got</code> 也存了，就是没比。补上比较后立刻从"50/50 通过"变成"43/50"，7 条失败全是真的。</p>
+<p>这两条合起来说明一件事：<strong>测试的第一敌人不是缺陷，是"看起来在测"。</strong> 判据只有一条——故意写个错的进去，它得红。</p>
+<h2>三、文档要深化的五处</h2>
+<p>1. <strong>错误层表要改。</strong> 现在写的是五层齐全，实际只有 auth/sign/block/api 在跑；<code>budget</code>（429）与 <code>upstream</code>（5xx）<strong>没有映射</strong>。要么补映射（约 20 行），要么把文档改成"现状四层 + 两层未接"。 2. <strong>截断要写清适用面。</strong> 只截字符串体；对象体要么按 <code>JSON.stringify</code> 长度截，要么在 clients 层就只取需要的字段。现在这句话是错的，得删或改。 3. <strong><code>empty</code> 不在引擎层。</strong> 引擎返回 <code>{ok,status,bytes,body}</code>，没有 <code>empty</code>；空数组只在 <code>probe</code> 层被标出来。所以任何直接调 <code>engine.call</code> 的地方，都必须自己判空——这条目前没写进任何文档，而它是"静默空数组"这个 bug 的唯一防线。 4. <strong>两种失败交付方式要写死。</strong> 输入类（未知平台/动作/缺凭据）是<strong>抛异常</strong>（带 <code>e.layer</code>），运行类（HTTP 层已判）也可能抛；而"业务码非 0"是<strong>返回 <code>{ok:false}</code></strong>。调用方必须两种都接。今天 C-mix 第一次跑就死在没接异常上。 5. <strong>并发与重复调用的结论要收窄。</strong> C 段"连打两次同层、并发 5 次同层"都过，只说明<strong>当前十家在这些动作上稳定</strong>，不说明没有限流。429 那条通道（缺陷 1）没接，所以"稳定"可能是"错被吞了"。</p>
+<h2>四、下一步（不建议现在做）</h2>
+<p>补 <code>budget</code>/<code>upstream</code> 映射约 20 行、截断改成对对象也生效约 5 行。但我<strong>没有动代码</strong>——你现在的用法是"离线算覆盖 + 偶尔探活"，这两条缺陷要到"每天自动跑 200 次"才会咬人。等你要接常驻推送时再补，那时它俩就是第一批。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

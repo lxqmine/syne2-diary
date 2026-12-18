@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>社交中间件需求规格 v3</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>社交中间件需求规格 v3</h1>
+<p class="meta">REQ_社交中间件_v3.md　2,308 汉字</p>
+<h1>社交中间件需求规格 v3</h1>
+<p><strong>摘要</strong>　本规格把社交平台接入层定义为一个范畴之间的函子族：平台侧调用构成范畴 $\mathbf{P}$，标准动作构成范畴 $\mathbf{S}$，每个适配器是函子 $F:\mathbf{P}\to\mathbf{S}$；读多平台为 $\mathbf{S}$ 中的积，新增平台为余积，跨平台语义一致为自然性条件，能力缺失为障碍类。规格给出 24 条可判定的需求（每条附验收谓词）、四级接口暴露（L0–L3）、八类按粒度划分的测试要求，以及三种演化模式。所有需求与验收谓词均可由仓库内命令复算。</p>
+<h2>1 范围</h2>
+<p>1.1 <strong>在范围内</strong>：本地单机的社交平台只读接入；九个平台（bilibili、douyin、iqiyi、tencent_video、weibo、westock、x、xiaohongshu、youtube）；对外 HTTP 检查面；内部测量工具；测试与验收。 1.2 <strong>不在范围内</strong>：写入路径（发帖、评论、点赞）实现，仅保留协议位；跨实例分布式部署（保留接口不实现）；跨平台内容同一性判定（无可核判据）。 1.3 <strong>后续可扩展的边界</strong>：写路径、SSE 全双工、多实例（多副本注册表）、跨平台去重。</p>
+<h2>2 记号</h2>
+<p>| 记号 | 含义 | |---|---| | $\mathbf{P}_k$ | 第 $k$ 个平台的调用范畴：对象为一次调用，态射为同平台内可复合的调用序列 | | $\mathbf{S}$ | 标准动作范畴：对象为标准动作（<code>hot</code>、<code>search</code>、<code>item</code>、<code>text</code>），态射为参数改写 | | $F_k:\mathbf{P}_k\to\mathbf{S}$ | 第 $k$ 个适配器（函子） | | $\eta:F\Rightarrow G$ | 跨平台语义一致（自然变换） | | $\lim$、$\mathrm{colim}$ | 读多平台为极限（积），新增平台为余极限（余积） | | $\mathrm{Obst}$ | 障碍集：$\mathrm{Obst}=\mathrm{Abs}\sqcup\mathrm{Twist}\sqcup\mathrm{Unlift}$ | | $\mathcal{L}$ | 损失表：$F_k$ 丢弃或推算的字段集合 | | $L_i$ | 接口暴露级别，$i\in\{0,1,2,3\}$ |</p>
+<h2>3 形式模型</h2>
+<p><strong>M1（适配器为函子）</strong>　对每个 $k$，$F_k$ 满足 $F_k(\mathrm{id})=\mathrm{id}$、$F_k(g\circ f)=F_k(g)\circ F_k(f)$。 判据：恒等——空参数调用不改变语义，任何默认值必须登记在 $\mathcal{L}$；复合——分两步与一步等价。</p>
+<p><strong>M2（损失显式）</strong>　$F_k$ 一般不忠实亦非满。要求 $\mathcal{L}_k$ 可读且非空缺：每个动作给出 <code>loss[]</code>，空数组表示断言"无损失"。</p>
+<p><strong>M3（读多平台为积）</strong>　对动作 $a$ 与平台集 $K$，$\mathrm{readMany}(a,K)$ 的语义是积 $\prod_{k\in K}F_k(a)$，投影 $p_k$ 存在且唯一。 推论：耗时为 $\max_k t_k$；部分失败不改变其余分支的语义（积的失败是"缺一个投影"，不是"换一个对象"）。</p>
+<p><strong>M4（冲突取拉回）</strong>　两来源对同一数据给出 $x,y$ 时，结果为拉回 $X\times_Z Y$；$Z$ 为空即报冲突，禁止取并（pushout）代替。</p>
+<p><strong>M5（注册表为余极限）</strong>　注册表 $\mathcal{R}$ 是 $\{F_k\}$ 在"按名合并"下的余积商：同名覆盖，异名共存；两适配器声明同一动作且语义不等时，方框不交换，余极限不存在，必须记入 <code>conflicts</code> 而非合并。</p>
+<p><strong>M6（跨平台一致为自然性）</strong>　对任意参数改写 $f$ 与两平台 $k,l$，要求 $G_l(f)\circ\eta_k=\eta_l\circ F_k(f)$。逐点可用不蕴含自然性。</p>
+<p><strong>M7（能力为函子的像）</strong>　$\mathrm{cap}(a)=\{k\mid a\in\mathrm{Im}F_k\}$。禁止手写能力清单。</p>
+<p><strong>M8（层化不完整即障碍）</strong>　若 $\mathrm{cap}(a)\subsetneq K$，覆盖不完整；此时禁止返回空集或零值，必须返回带 <code>unsupported</code> 的结构化结果。</p>
+<p><strong>M9（记录为投影）</strong>　$\pi:\mathbf{Call}\to\mathbf{Rec}$ 只允许丢信息，不允许造信息；记录字段为白名单。</p>
+<p><strong>M10（人单端）</strong>　人只有读通道，无自动回写通道；因此维护者不得为人，必须为可轮询的机制。</p>
+<h2>4 需求</h2>
+<h3>4.1 结构（S）</h3>
+<p>| 编号 | 需求 | 验收谓词 | |---|---|---| | S1 | 五组件分离：输入适配器、接口协议、转换主体、输出协议、输出适配器 | 组件间无交叉 import；<code>dependency-cruiser</code> 无环 | | S2 | 适配器只做函子 | <code>adapters/*</code> 不 import HTTP、缓存、重试模块 | | S3 | 注册表只做余极限 | 注册表不读环境变量、不做权限判断 | | S4 | 叙述与实现一致 | 文档中每个 <code>tools/</code> 路径存在（D01 检查 0 告警） |</p>
+<h3>4.2 读路径（R）</h3>
+<p>| 编号 | 需求 | 验收谓词 | |---|---|---| | R1 | 读多平台为积 | <strong>占位</strong>：接口在 <code>lib/fanout.mjs</code>（<code>readMany</code>）；实现在补齐全局配额、取消传播、部分失败形状之后，当前调用报 <code>block/pending</code>，不静默返回空 | | R2 | 单平台失败不污染其余 | 注入一路失败，其余结果逐字节不变 | | R3 | 冲突不合并 | 两源冲突返回 <code>{conflict:true}</code> 且不产出合并值 | | R4 | 空结果必须给路径 | 每条结果含 <code>where</code>（命中数组的 JSON 路径）或 <code>unsupported</code> | | R5 | 分页两段式 | 先 <code>count</code> 后 <code>list</code>；全量拉取仅允许在显式 <code>--all</code> 时 |</p>
+<h3>4.3 一致性（C）</h3>
+<p>| 编号 | 需求 | 验收谓词 | |---|---|---| | C1 | 跨平台自然性可测 | <strong>占位</strong>：接口在 <code>lib/semantic.mjs</code>（<code>align</code>/<code>shapes</code>）；<code>semanticOf</code> 已可用，未标注的动作返回 <code>null</code> 而不猜 | | C2 | 语义差异显式 | 每个动作的 <code>semantics{sort,unit,paging}</code> 有值，不一致进 <code>capabilities.diff</code> | | C3 | 覆盖可计算 | <code>node tools/social/cover.mjs --json</code> 输出 $\mathrm{cap}(a)$，与实现一致 |</p>
+<h3>4.4 观测（O）</h3>
+<p>| 编号 | 需求 | 验收谓词 | |---|---|---| | O1 | 每次调用一行记录 | <code>.social/calls.jsonl</code> 字段白名单：<code>ts,platform,action,ok,empty,items,ms,layer,where</code> | | O2 | 记录不含敏感与正文 | <code>grep -c "eyJ"</code> 与 <code>grep -c "SESSDATA"</code> 均为 0 | | O3 | 简报可机读 | <code>/x/v1/maintain</code> 返回 <code>status/coverage/changes/advice</code> 四段，<code>advice</code> 每条 ≤80 字且含数字 | | O4 | 周期自适应 | 一周调用 &lt;50 出周报，≥50 出日报；周期为参数 |</p>
+<h3>4.5 暴露（E）</h3>
+<p>| 编号 | 需求 | 验收谓词 | |---|---|---| | E1 | 四级暴露 L0–L3 明确 | 见 §5 矩阵，无第五级 | | E2 | 鉴权只认 Bearer | 无 token 401；URL 带 token 不被接受 | | E3 | 只读面不含写操作 | <code>/x/v1/*</code> 无 POST；写路径另有前缀且默认关闭 | | E4 | 契约自描述 | <code>openapi.json</code> 可被外部工具解析并生成客户端 | | E5 | 变量与凭据独立管理（空间：命名空间；时间：TTL/轮换/审计） | <code>node tools/secrets/cli.mjs check</code> 能列出过期与到期轮换；金库 0600；审计文件不含明文（<code>grep &lt;任一值&gt;</code> 为 0）；环境变量优先于金库 |</p>
+<h3>4.8 韧性（P）</h3>
+<p>限流、冷却、重试三条，管的是"我们别把平台惹毛"，而不是"平台出错了怎么办"。</p>
+<p>| 编号 | 需求 | 验收谓词 | |---|---|---| | P1 | 本地限流先于平台 | 每平台一个令牌桶（默认 30/min、桶 5）；桶空立刻 <code>budget</code> 并给出还要等多久，<strong>不打到网络</strong> | | P2 | 被挡即冷却 | 412 冷却 5 min、429 冷却 30 s、5xx 冷却 5 min；冷却期内再调直接 <code>block</code> 并报剩余秒数，不发请求 | | P3 | 重试只碰可重试的 | 仅 5xx 与超时；仅 GET 或 <code>idempotent:true</code>；默认多试 1 次、退避 300 ms；403/401/412/429 一次都不多试 |</p>
+<p>验收命令：<code>node tools/social/test/selftest.mjs</code> 里五条策略断言（限流不打网络、412 后不联网、GET 5xx 试两次、POST 5xx 只一次、403 只一次）。</p>
+<h3>4.6 测试（T）</h3>
+<p>见 §6。要求：每类测试有入口命令、有阈值、有失败样例。</p>
+<h3>4.7 非功能（N）</h3>
+<p>| 编号 | 需求 | 验收谓词 | |---|---|---| | N1 | p95 读延迟 ≤ 1.5 s（九平台并发） | <code>probe --json</code> 的 <code>summary.p95</code> | | N2 | 单平台超时不拖垮整体 | 注入 3 s 延迟，整体 ≤ max+200 ms | | N3 | 单进程内存 ≤ 200 MB | <code>process.memoryUsage().rss</code> | | N4 | 采样开销 ≤ 5% | 有记录/无记录两轮耗时差 &lt;5% | | N5 | 可离线验收 | 无网络时 <code>cover</code>、<code>maintain</code>、<code>calls</code> 全部可用 |</p>
+<h2>5 接口暴露矩阵</h2>
+<p>| 级别 | 面 | 谁用 | 允许操作 | 鉴权 | 说明 | |---|---|---|---|---|---| | L0 | 纯函数（<code>lib/</code>） | 单测 | 全部 | 无 | 不触网、不读盘 | | L1 | 模块 API（进程内） | 同进程调用方、集成测试 | 读 + 探针 | 无 | <code>engine.call</code>、<code>cover()</code>、<code>probeOne()</code> | | L2 | HTTP 检查面（<code>127.0.0.1:4319</code>） | 本机别的进程、维护 agent | 只读 | Bearer | <code>/x/v1/health|cover|probe|calls|maintain</code> | | L3 | 对外契约（<code>openapi.json</code>） | 外部 agent、看板 | 只读 + 将来的写前缀 | Bearer + 白名单 | 对外只暴露 openapi 与 L2 的子集 |</p>
+<p>约束：L2 不暴露内部工具名（不提供"任意调用"入口）；写路径前缀 <code>/x/v1/w/*</code> 默认关闭，开启需显式配置。</p>
+<h2>6 测试粒度与要求</h2>
+<p>| 粒度 | 对象 | 入口 | 阈值 | 失败样例要求 | |---|---|---|---|---| | T1 单元 | 纯函数、适配器解析、计数、错误分类 | <code>node --test tools/social/test/unit</code> | 全绿 | 至少一条"输入合法但语义错"的样例 | | T2 契约 | 每个适配器的恒等/复合/损失三检 | <code>test/contract.mjs --platform k</code> | 9/9 | 每个平台一条 <code>loss</code> 非空断言 | | T3 自然性 | 平台对的两条路径 | <code>test/natural.mjs</code> | 一致或登记 | 不一致必须落 <code>capabilities.diff</code> | | T4 集成 | 装配后的读路径与检查面 | <code>test/integration.mjs</code> | 端点全 200/401 正确 | 至少一条 500 的可复现注入 | | T5 压力 | 并发 1/4/16/64 下的 probe | <code>test/stress.mjs --n K</code> | p95 增幅 &lt;2×（64 vs 1） | 记录超时率与层分布 | | T6 故障注入 | 超时、401、403、空体、截断 JSON | <code>test/fault.mjs</code> | 全部归层正确 | 每类一个固定 fixture | | T7 回归 | 记录兼容（旧记录跑新代码） | <code>test/compat.mjs</code> | 不抛错 | 缺字段容忍 | | T8 文档一致 | 文档路径与命令可执行 | <code>gate_check agent-specs</code> | 0 拦截 | 引用不存在路径即失败 |</p>
+<h2>7 演化模式</h2>
+<p>| 模式 | 触发条件 | 允许改动 | 不允许 | |---|---|---|---| | M1 小修 | 单平台字段变化 | <code>clients/&lt;k&gt;/src/endpoints.mjs</code> 一行 | 改引擎、改记录 schema | | M2 留接口重构 | 组件职责变化、需要第二个入口 | 组件内部实现 + 保留 L1/L2 签名 | 改 L3 契约 | | M3 换实现 | 协议变化（HTTP→MCP、单机→分布式） | 新增实现并双跑 | 原地语义改写（须加版本号） |</p>
+<p>判据：M1 的 diff &lt;20 行；M2 不改调用方；M3 双跑期两实现结论一致率 ≥95%。</p>
+<h2>8 参考设计</h2>
+<p>| 参考 | 借什么 | 不借什么 | |---|---|---| | OpenTelemetry（语义约定 + exporter 分离） | 记录字段标准化、后端可替换 | 全量 SDK 依赖 | | node_exporter / Prometheus | "被拉取"而非"主动推"的健康面 | 指标爆炸 | | Kubernetes 探针（liveness/readiness） | 通断检查与就绪分离 | 控制器循环 | | Backstage 插件模型 | 一个后端聚合多来源、前端按插件渲染 | 前置依赖其生态 | | LSP / ACP | 协议与实现解耦，实现可换 | 传输细节 | | GraphQL gateway | 多源聚合为一个面 | 过度灵活导致不可预算 | | Temporal | 长流程与重试的显式状态机 | 引入工作流引擎 |</p>
+<p>多 agent 看板的形态对应 L2+L3：一个后端（本服务）聚合各平台状态，前端/看板按 <code>openapi.json</code> 渲染；不同 agent 共用同一面，差异只在 token 与白名单。</p>
+<h2>9 未解问题</h2>
+<p>1. 九个平台的"同一动作"尚无统一定义（现状：<code>hot</code> 覆盖 3/9），标准词汇表未定。 2. 自然性测试只能比形状，不能比口径；口径声明本身是另一份工作。 3. 层的粘合要求严格相等，工程上只能近似；"层的粗化"边界未定。 4. 分布式下的余极限唯一性（多副本注册表）未设计。 5. 写路径的幂等键与冲突合并策略未定。</p>
+<h2>10 验收清单</h2>
+<pre><code>
+node tools/social/cover.mjs --json          # C3
+node tools/social/probe.mjs --json          # N1 N2 O1
+node tools/social/maintain.mjs --json       # O3 O4
+T=$(node tools/secrets/cli.mjs get social/api-token --show)
+curl -s -H "Authorization: Bearer $T" http://127.0.0.1:4319/x/v1/maintain  # E2 E3 O3
+node tools/gate_check.mjs agent-specs       # T8 S4
+</code></pre>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

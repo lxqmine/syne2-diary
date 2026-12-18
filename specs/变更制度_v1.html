@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>变更制度 v1：断言 / 补丁 / 重构</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>变更制度 v1：断言 / 补丁 / 重构</h1>
+<p class="meta">变更制度_v1.md　1,225 汉字</p>
+<h1>变更制度 v1：断言 / 补丁 / 重构</h1>
+<p>一句话：<strong>不是所有改动都该用同一种办法。</strong> 先把改动分成三类，再谈代价。</p>
+<h2>一、三层是什么</h2>
+<p>| 层 | 判据（满足任一就是这一层） | 改法 | 谁批准 | 代价 | 收益 | | --- | --- | --- | --- | --- | --- | | <strong>断言层</strong>（不改，只记账） | 已有测试/契约守着；改它会让人对不上数；它是"判据"不是"实现" | 写进 <code>judge.claim</code> 或判据库，不动代码 | 不需要批准，必须写理由 | 半天（写清判据与失效条件） | 把"我觉得"变成"可判真假" | | <strong>补丁层</strong>（小改，≤1 天） | 缺口有明确来源；接口形状不变；不动 schema；不动已断言的行为 | 加字段/加端点/加视图/加一个 ingest 源 | 自己判断，登记到变更账 | 2–8 小时 | 当天能用，不动别人 | | <strong>重构层</strong>（大改，≥2 天） | 要动 schema 或契约；要改语义（同一字段换口径）；两个以上模块同时变；已有数据要回填 | 走 SDD：REQ → 接口 → 设计 → 迁移 → 测试 → 切换 | 需要一次"到期复核" | 2–10 天 | 后面所有补丁变便宜 |</p>
+<p>判据的顺序很重要：<strong>先问"这是不是该被断言"，再问"能不能打补丁"，最后才问"要不要重构"。</strong> 反过来做，就会把每个小缺口都做成一次重构。</p>
+<h2>二、拿 RSI 拆一遍</h2>
+<p>RSI 现在是"一个数"，其实里面有五件事，各自该走不同的层：</p>
+<p>| 事 | 属于哪层 | 为什么 | 具体动作 | | --- | --- | --- | --- | | RSI 的定义式（Wilder 平滑、周期 14） | <strong>断言层</strong> | 它是判据，不是实现；改了它历史上所有"超卖"结论都变 | 写进 <code>judge.perspective</code> 的 premise，并记一条 claim | | 计算窗口（我用 500 根 vs 报告里的另一套） | <strong>补丁层（已发生）</strong> | 只是"窗口取多长"，不改定义 | 已改成 ingest 500 根、<code>calc</code> 统一算，<code>metric.regime.rsi14</code> | | 报告与库口径不一致（报告 52.9 vs 库 44.7） | <strong>补丁层</strong> | 报告生成时自己算了一份 | 报告改成从 <code>/api/v1/regime</code> 取，删掉本地算法 | | 加 RSI 背离、RSI 分位、RSI 与资金流联合判据 | <strong>补丁层</strong> | 新判据，新字段，不动 schema | 加 <code>metric.rsi_pctile</code> + 一条 strategy JSON | | 把 RSI 从"单指标"升级成"多周期状态机"（日/周/60 分三档） | <strong>重构层</strong> | 要新表（<code>metric.rsi_state</code>）、要新契约、要回填 500 天 | 走 SDD，别急 |</p>
+<p><strong>结论：RSI 这件事，只有最后一格该重构，其余四个都是补丁或断言。</strong></p>
+<h2>三、利率 / 美元 / 黄金三个环</h2>
+<p>这三个环现在<strong>一个都没进库</strong>。它们是"环"，不是"票"，属于空间轴的第四层（全场）与第三层（集合）之间：它们既不是个股，也不是某条产业链，而是<strong>环境的外部条件</strong>。</p>
+<p>先给代价与收益（都按"我一个人的工时"估）：</p>
+<p>| 做法 | 代价 | 收益 | 什么时候选 | | --- | --- | --- | --- | | <strong>A. 不建，报告里手写</strong> | 0 | 0（每次报告现场抓，抓完就丢） | 现在这样，已经三天了 | | <strong>B. 补丁：加一张 <code>raw.macro</code> 通用表</strong> | 4–6 小时 | 利率/美元/黄金/原油都能往里塞，一张表管四件事；报告可复算 | <strong>推荐先做这个</strong> | | <strong>C. 重构：单独 <code>macro</code> schema + 五张表 + 传导图</strong> | 2–3 天 | 能做"利率↑→美元↑→黄金↓"的传导链与矛盾检测 | 等 B 用满 10 天再评估 | | <strong>D. 连传导图一起做</strong> | 5 天以上 | 好看，但你现在的判据还没有一条依赖传导图 | 不做 |</p>
+<p>B 的具体形状（这就是"打补丁"，不是重构）：</p>
+<pre><code>
+-- 一张表装所有"外部环"，靠 series 区分
+raw.macro(series text, d date, v numeric, unit text, src text, asof timestamptz,
+          PRIMARY KEY (series, d, src))
+-- series 取值：cn_10y / us_10y / usd_index / gold_comex / oil_brent / us_cpi
+</code></pre>
+<p>配三个读法（视图，不建表）：</p>
+<ul>
+<li><code>v_macro_latest</code>：每个 series 的最新值与 20 日变化</li>
+<li><code>v_macro_divergence</code>：两条 series 的相关性（30 日滚动），用来找"应该同向却反向"的矛盾</li>
+<li>报告里"利率与汇率"那一节直接读 <code>v_macro_latest</code></li>
+</ul>
+<p><strong>矛盾怎么被记下来</strong>：不写"矛盾"这个字段，而是写一条 <code>judge.claim</code>——<code>condition</code> 写成可判真假的条件句，例如"美债 10Y 上行而黄金同步上行且持续 5 日"，到期自动判。这是<strong>断言层</strong>，不动 schema。</p>
+<h2>四、PID：变更账</h2>
+<p>一个 PID 文件 <code>.sdd/change.json</code>，记录每一条"该改但还没定"的事，字段只有六个：</p>
+<pre><code>
+id / 层(assert|patch|refactor) / 目标 / 为什么要改 / 触发条件（到期或指标） / 状态
+</code></pre>
+<p>命令（<code>node tools/sdd/change.mjs</code>）：</p>
+<pre><code>
+list                     看全部，按层分组
+add &lt;层&gt; "&lt;目标&gt;" --why --when     登记一条
+due                      只看到期的（今天该做决定的）
+decide &lt;id&gt; patch|refactor|drop    给它定性并留痕
+</code></pre>
+<p>规则三条：</p>
+<p>1. <strong>断言层只能 add，不能 decide</strong>——它不是待办，是账。 2. <strong>补丁层超过 1 天没做</strong>，自动升级成"要考虑重构"。 3. <strong>重构层必须有触发条件</strong>（日期或指标），否则它就是个愿望。</p>
+<h2>五、现在的账（2026-12-04 首次登记）</h2>
+<p>| id | 层 | 目标 | 触发 | | --- | --- | --- | --- | | C-001 | assert | RSI(14) Wilder 是判据而非实现 | — | | C-002 | patch | 报告改读 <code>/api/v1/regime</code> 的 rsi14 | 下次出报告 | | C-003 | patch | <code>raw.macro</code> 一张表装利率/美元/黄金/原油 | 本周内 | | C-004 | patch | <code>turnover</code> 从东财 kline amount 补 | 成交额口径要用时 | | C-005 | patch | <code>breadth</code> 从全市场 spot 补 | 情绪页要判广度时 | | C-006 | refactor | RSI 多周期状态机（日/周/60 分） | <code>metric.rsi_state</code> 被三个以上判据需要时 | | C-007 | refactor | <code>macro</code> 独立 schema + 传导图 | <code>raw.macro</code> 用满 10 天且出现第二个消费方 |</p>
+<h2>六、一句话</h2>
+<p><strong>能被断言的不要改代码，能补丁的不要重构，要重构的先写下触发条件。</strong></p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>
