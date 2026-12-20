@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>12月7日中央政治局会议｜当前宏观经济形势与热点分析</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/knowledge/">← 知识库</a></div>
+<h1>12月7日中央政治局会议｜当前宏观经济形势与热点分析</h1>
+<p class="meta">社交平台输入/bilibili/靳卫萍/2026-12/daily-037-2026-12-11-政治局会议宏观形势.原文.md　226 汉字</p>
+<p>--- 平台：bilibili 人物：靳卫萍 发布：2026-12-11 03:08 作品：BV1fSCLzKEPh（28:23） 形态：视频 取法：字幕接口 + ASR 均失败，未转写 ---</p>
+<h1>12月7日中央政治局会议｜当前宏观经济形势与热点分析</h1>
+<h2>原文</h2>
+<p><strong>未转写。</strong> 三条路都走不通，逐条记下来：</p>
+<p>1. <strong>平台字幕</strong>：<code>allow_submit=false</code>，报错原文「这一条没有可用字幕（通常是充电或未开放字幕投稿）：aid=117759681758465 cid=44352081851」。 2. <strong>ASR（faster-whisper medium）</strong>：<code>tools/media/v2t.py --force-asr --model medium</code> 退出码 2，日志里唯一有效的一行是「平台字幕没有通过」，随后无音频输出。原因是这条属<strong>充电专属</strong>，取流接口对未充电用户的请求返回的是降级流/空流。 3. <strong>cookie</strong>：<code>.social/cookies.json</code> 的 bilibili 段有 13 条、含 SESSDATA，v2t 已自动带 <code>--cookies</code>，仍然失败。</p>
+<h2>备注</h2>
+<ul>
+<li>标题信息本身可用：主题是 <strong>12 月 7 日中央政治局会议</strong>，内容定位「当前宏观经济形势与热点分析」，时长 28:23。</li>
+<li>同一天 04:29 还有一条 DYNAMIC_TYPE_DRAW（图文），无标题，未取图。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

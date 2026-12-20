@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Self-Induced Livelock in LLM Agent Harnesses</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/knowledge/">← 知识库</a></div>
+<h1>Self-Induced Livelock in LLM Agent Harnesses</h1>
+<p class="meta">社交平台输入/arxiv/Agent/2026-12/daily-010-2026-12-17-2612.29384.原文.md　12 汉字</p>
+<h1>Self-Induced Livelock in LLM Agent Harnesses</h1>
+<ul>
+<li>arXiv：2612.29384</li>
+<li>作者：Xin Xu, Yuxiang Liu, Yang Liu, Jiayu Lu</li>
+<li>发布：2026-12-17T18:49:50Z</li>
+<li>分类：cs.SE, cs.AI</li>
+<li>链接：https://arxiv.org/abs/2612.29384</li>
+<li>主题：Agent</li>
+</ul>
+<h2>摘要</h2>
+<p>A coding agent can read the right files yet never see them together. Its harness calls the language model and runs its tools. To shorten the conversation, the harness replaces older messages with a summary. This compaction can discard a file the model needs. Reading it again can trigger another compaction that discards a different file. We replaced the model with a script that reads missing files and acts as soon as they are present. We call a cycle that traps even this script a self-induced livelock. Our analysis shows when a summary's list of completed steps leaves too little space for the next step. From harness code and request sizes measured in a calibration run, we predicted which settings would let the script finish. Predictions registered before testing new file counts or sizes matched 60 of 62 outcomes. We reproduced loops in six released harnesses at selected settings. Four kept looping until our timers expired (180 seconds in the pi harness). The other two hit limits on agent steps or retries after oversized requests. In one run the Hermes harness sent 132 million input tokens (word fragments) without a result. Our monitor looks for new text from unseen tool calls or writes with a new combination of tool and arguments. On held-out settings it stopped all 48 scripted loops. It let all 48 control runs finish. It forwarded 86.8% to 99.8% fewer tokens on loops than unguarded runs. Separately, we varied the size at which pi compacts. The reference was pi's size estimate after the script's last read. GPT-5-mini looped until stopped in 11 of 40 runs below that reference and none of 40 above it. Across 20 harnesses, a language model classified 2,452 of 6,011 issue reports as loop-related. Their share of all issues more than doubled from 2025Q1 to 2026Q3. After each of 46 changes to loop limits with at least three weeks of follow-up, users reported the targeted loop type.</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

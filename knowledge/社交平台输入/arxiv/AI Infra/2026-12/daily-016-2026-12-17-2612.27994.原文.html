@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ToolKV: Turning Tool Waits into Scheduling Opportunities for Programmatic Tool-Calling Agents</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/knowledge/">← 知识库</a></div>
+<h1>ToolKV: Turning Tool Waits into Scheduling Opportunities for Programmatic Tool-Calling Agents</h1>
+<p class="meta">社交平台输入/arxiv/AI Infra/2026-12/daily-016-2026-12-17-2612.27994.原文.md　12 汉字</p>
+<h1>ToolKV: Turning Tool Waits into Scheduling Opportunities for Programmatic Tool-Calling Agents</h1>
+<ul>
+<li>arXiv：2612.27994</li>
+<li>作者：Haojie Lei, Yu Zhao, Xingye Pan, Boyu Liu, Zaige Fei, Junxue Zhang</li>
+<li>发布：2026-12-17T06:13:40Z</li>
+<li>分类：cs.DC, cs.PF</li>
+<li>链接：https://arxiv.org/abs/2612.27994</li>
+<li>主题：AI Infra</li>
+</ul>
+<h2>摘要</h2>
+<p>LLM agents alternate model inference with tool execution, leaving reusable key-value (KV) caches competing for GPU memory during long and variable waits. Retaining these caches limits memory available to other requests, while offloading them can delay the agent's next model turn. We present ToolKV, a serving system for programmatic tool calling, where agents compose tool invocations into executable programs. ToolKV uses the evolving program to estimate when cached state will be needed and the newly appended prompt tokens to determine how much restoration can overlap computation. It updates arrival forecasts as tools execute and combines them with recovery and queueing costs to manage KV placement across CPU and GPU memory. Its two-stage restoration supports partial bulk prefetch during tool execution and layerwise transfer during suffix prefill. Implemented in vLLM and LMCache, ToolKV reduces mean model-serving time by 34.1-47.9% relative to Continuum across four arrival rates.</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

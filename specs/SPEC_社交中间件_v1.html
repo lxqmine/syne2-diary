@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>社交中间件：结构、注册、接口、嵌入</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>社交中间件：结构、注册、接口、嵌入</h1>
+<p class="meta">SPEC_社交中间件_v1.md　1,308 汉字</p>
+<h1>社交中间件：结构、注册、接口、嵌入</h1>
+<p>对象：把 <code>plugins/dsh-social</code>（宿主插件）与 <code>tools/social</code>（命令行）这两摊东西，整成一个可以被别的 agent 直接嵌进来的中间件。 动作：定四层、定注册表、定一个 token 门面、定 adapter 契约，并标出哪些已经在了、哪些没有。 验收：拿 <code>openapi.json</code> + 一个 token，另一个 agent（不是 DSH）能完成"列平台 → 取热榜 → 搜关键词 → 读一条正文"四件事，且不需要读我的源码。</p>
+<p>---</p>
+<h2>一、四层，从上到下</h2>
+<pre><code>
+别的 agent（DSH / mini / piagent / 别人家的）
+        ↑ adapter（把本中间件的形状翻成对方的形状）
+┌───────────────────────────────────────┐
+│ 4 接入面：/x/v1/{capabilities,call,events,...}   Bearer token
+├───────────────────────────────────────┤
+│ 3 注册表：platform.json + registry.mjs（先注册才能被调用）
+├───────────────────────────────────────┤
+│ 2 引擎：engine.call(platform, action, params) → 统一返回
+├───────────────────────────────────────┤
+│ 1 平台适配层：clients/&lt;平台&gt;/{platform.json, src/index.mjs}
+│             各自处理鉴权（cookie / 签名 / 浏览器 / token）
+└───────────────────────────────────────┘
+</code></pre>
+<p>第 1 层和第 3 层<strong>已经在跑</strong>：<code>lib/loader.mjs</code> 扫 <code>clients/</code> 下的目录，有 <code>platform.json</code> 与 <code>src/index.mjs</code> 才注册，加平台＝加文件夹，不改 loader、不改 engine。现在注册着九个：<code>bilibili / douyin / iqiyi / tencent_video / weibo / westock / x / xiaohongshu / youtube</code>。</p>
+<p>第 2 层也在跑：<code>engine.call(platform, action, params)</code> 是唯一入口，返回 <code>{ok, platform, action, status, body, at}</code>。</p>
+<p><strong>缺的是第 4 层，以及第 3 层里"能力清单"这部分元数据。</strong></p>
+<p>---</p>
+<h2>二、注册表：platform.json 该有的字段</h2>
+<p>现在只有六个字段（<code>key/label/tool/auth/needs/doc</code>），不够"被别的 agent 发现"。补齐成三组：</p>
+<p><strong>身份组</strong>：<code>key</code>（唯一，进 URL 与工具名）、<code>label</code>、<code>version</code>（<code>1.0.0</code>）、<code>doc</code>（人类文档路径）。</p>
+<p><strong>能力组</strong>：<code>actions[]</code>，每个动作一条：</p>
+<pre><code>
+{ "name": "hot", "params": { "n": "int 1-50, default 20" },
+  "returns": "item[]", "side_effect": "none",
+  "rate": { "per_minute": 20 }, "auth": "cookie" }
+</code></pre>
+<p><code>side_effect</code> 只允许三个值：<code>none</code>（只读）、<code>self</code>（改自己账号状态，比如关注）、<code>write</code>（发内容）。<strong>本中间件只实现 <code>none</code></strong>；出现后两个，必须在注册表里显式写，且默认不开启——这是"注册进来才能用"的第二层意思：注册了动作，不代表授权了副作用。</p>
+<p><strong>运行组</strong>：<code>auth</code>（<code>none|cookie|signature|browser|token</code>）、<code>needs[]</code>（<code>cookie</code>/<code>buvid</code>/<code>token</code>/<code>cdp</code>）、<code>health</code>（一个动作名，用来探活；没有就默认 <code>hot</code>）。</p>
+<p>注册表本身对外只暴露两样：<code>GET /x/v1/capabilities</code> 回全量清单；<code>GET /x/v1/health?platform=</code> 回单平台探活。别家 agent 靠这两样决定"能不能用、要不要先给 token"。</p>
+<p>---</p>
+<h2>三、接入面：一个面，一个 token</h2>
+<p>只开一个前缀 <code>/x/v1</code>，五个端点：</p>
+<p>| 方法 | 路径 | 作用 | 要不要 token | | --- | --- | --- | --- | | GET | <code>/x/v1/health</code> | 进程活着没、注册了几个平台 | 否 | | GET | <code>/x/v1/capabilities</code> | 全量注册表（平台 × 动作 × 参数 × 副作用） | 否 | | POST | <code>/x/v1/call</code> | <code>{platform, action, params}</code> 走 engine | 是 | | POST | <code>/x/v1/batch</code> | <code>[{platform,action,params},...]</code>，上限 10 条，失败逐条报 | 是 | | GET | <code>/x/v1/openapi.json</code> | 3.1.0 描述，供别家自动生成 client | 否 |</p>
+<p>规矩三条：</p>
+<p>1. <strong>token 只走 <code>Authorization: Bearer</code></strong>，不进 URL、不进 cookie（URL 会进日志、进 Referer）。 2. token 单副本：<code>.social/api-token.txt</code>（48 hex，0600），与微信桥 <code>.wx/api-token.txt</code> 同一套做法。<strong>一个中间件一个 token，不给每个平台发权限位</strong>——真要多租户再上 scope，不要提前做。 3. 每个响应都带 <code>{ok, data, error:{layer, message}}</code>，<code>layer</code> 五值固定 <code>auth|input|runtime|upstream|budget</code>。别家 agent 只看这个字段就知道该重试、该改参数、还是该找我要 token。</p>
+<p>---</p>
+<h2>四、adapter：接别的 agent 的那一层</h2>
+<p>中间件的出口是 HTTP，别家 agent 的入口各不相同，所以要一层很薄的 adapter，<strong>每个 adapter 只有一个函数</strong>：</p>
+<pre><code>
+adapter(agentKind) → { describe(), call(platform, action, params), close() }
+</code></pre>
+<p>已经能写的三种：</p>
+<ul>
+<li><strong>HTTP 型</strong>（别家 agent 有自己的 <code>/x/v1</code> 或 MCP HTTP）：直通，只做 token 转交与错误码映射。</li>
+<li><strong>ACP 型</strong>（DSH 的 <code>dsh --profile acp</code>、我的 <code>agents/mini --acp</code>）：把中间件包成 MCP server 或 ACP 工具，stdio 行协议，<code>initialize/session/new/session/prompt</code>。</li>
+<li><strong>OpenAI 工具型</strong>（只认 <code>tools[]</code> 的模型）：把注册表机械地转成 function schema，<code>name = social_&lt;platform&gt;_&lt;action&gt;</code>，参数取 <code>params</code> 那一栏。</li>
+</ul>
+<p>adapter 不许做的事：不许在 adapter 里做跨平台判断、不许在 adapter 里改返回形状（除了错误码与包装）、不许缓存。<strong>判断留在引擎，形状留在注册表。</strong></p>
+<p>---</p>
+<h2>五、CLI 与插件同源</h2>
+<p><code>tools/social/*.mjs</code> 现在和插件是两套实现（<code>probe.mjs</code> 一套、<code>platforms.mjs</code> 另一套），这是重复。改成：</p>
+<pre><code>
+tools/social/cli.mjs  platforms
+tools/social/cli.mjs  call --platform bilibili --action search --params '{"q":"AI泡沫","n":10}'
+tools/social/cli.mjs  hot --platform weibo --n 50
+</code></pre>
+<p>CLI 与 HTTP 都只调 <code>engine.call</code>，<strong>一份逻辑两个壳</strong>。判据：CLI 能跑通的动作，HTTP 一定能跑通；HTTP 报 <code>auth:</code> 的，CLI 也报 <code>auth:</code>。</p>
+<p>---</p>
+<h2>六、怎么组装成"成熟组件"</h2>
+<p>三件东西，缺一件别人就装不进去：</p>
+<p>1. <strong>package 形态</strong>：<code>plugin/</code>（宿主半，<code>inject:['tools','webServer']</code>，注册工具与路由）＋ <code>standalone/</code>（<code>node standalone/serve.mjs</code>，不依赖 DSH，进程内跑 engine）——同一份 engine，两种入口。 2. <strong>发布物</strong>：<code>openapi.json</code>、<code>README.md</code>（三十行内说清 token 怎么给）、<code>platform.schema.json</code>（想加平台的人照着填）。 3. <strong>降级契约</strong>：宿主没有 <code>webServer</code> 时，插件只注册工具不注册路由；没有 cookie 时，<code>auth:'cookie'</code> 的动作返回 <code>auth:</code> 而不是崩。<strong>能缺省，但不能假装成功。</strong></p>
+<p>---</p>
+<h2>七、现在有什么、缺什么</h2>
+<p>| 层 | 状态 | 位置 | | --- | --- | --- | | 平台适配（9 家） | 在 | <code>plugins/dsh-social/clients/*</code> | | 注册（扫目录即注册） | 在 | <code>plugins/dsh-social/lib/loader.mjs</code> | | 引擎（唯一入口） | 在 | <code>plugins/dsh-social/lib/engine.mjs</code> | | 宿主内工具（18 个） | 在 | <code>plugins/dsh-social/index.js</code> | | 会话/鉴权存档 | 在 | <code>lib/session.mjs</code>、<code>lib/browser.mjs</code>、<code>.social/cookies.json</code> | | 能力清单（actions/side_effect） | <strong>缺</strong> | 只有 <code>platform.json</code> 六个字段 | | token 门面 <code>/x/v1</code> | <strong>缺</strong> | 现有八个 <code>/social/api/*</code> 无鉴权 | | standalone 入口 | <strong>缺</strong> | 现在只能跑在 DSH 里 | | adapter 层 | <strong>缺</strong> | — | | 加平台的 schema 与文档 | <strong>缺</strong> | 现在靠 <code>agent-specs/平台参考/*.md</code> |</p>
+<p>---</p>
+<h2>八、落地顺序（四步，每步可单独验收）</h2>
+<p>1. <strong>补注册表</strong>：给九个 <code>platform.json</code> 加 <code>version/actions/side_effect/health</code>，写 <code>platform.schema.json</code>；验收＝<code>capabilities</code> 能把每家的动作数出来，且没有 <code>side_effect≠none</code> 的动作。 2. <strong>起门面</strong>：<code>index.js</code> 加 <code>/x/v1/{health,capabilities,call,openapi.json}</code>，token 走 <code>.social/api-token.txt</code>；验收＝无 token 401、有 token 能取 B 站热榜，<code>openapi.json</code> 能被 <code>npx @redocly/cli lint</code> 过。 3. <strong>抽 standalone</strong>：<code>standalone/serve.mjs</code> 不依赖 ctx，直接 <code>makeEngine</code>；验收＝关掉 DSH 也能 <code>curl</code> 通，且与插件返回逐字节一致。 4. <strong>第一个 adapter</strong>：给 <code>agents/mini</code> 写 <code>adapters/mini.mjs</code>（把注册表转成它的 <code>tools</code>）；验收＝mini 里问"今天微博热搜前三条"，它能自己调 <code>social_weibo_hot</code>。</p>
+<p>---</p>
+<h2>九、失效条件</h2>
+<ul>
+<li>出现第二个 token 文件，或 token 进了 URL：鉴权形同虚设，回退到第 2 步。</li>
+<li>某个平台的 <code>actions[]</code> 里出现了 <code>side_effect: write</code> 而没有显式开关：立刻下线该动作——本中间件的定位是只读观测，写操作属于另一个产品。</li>
+<li>adapter 里出现 <code>if (platform === 'douyin')</code>：说明判断漏到了外层，回退到引擎。</li>
+<li>standalone 与插件返回不一致：说明 engine 之外还有逻辑，回退到第 3 步。</li>
+</ul>
+<p>---</p>
+<h2>十、一句话</h2>
+<p><strong>已经在的是"能抓"，缺的是"能被别人发现、能被别人授权、能脱离 DSH 活着"。</strong> 这三件事做完，它才从"我的一套脚本"变成"一个中间件"。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

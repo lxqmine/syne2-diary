@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leveraging Collective Communication to Relieve Straggler Situation in Hybrid Parallel LLM Training</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/knowledge/">← 知识库</a></div>
+<h1>Leveraging Collective Communication to Relieve Straggler Situation in Hybrid Parallel LLM Training</h1>
+<p class="meta">社交平台输入/arxiv/AI Infra/2026-12/daily-022-2026-12-16-2612.27662.原文.md　12 汉字</p>
+<h1>Leveraging Collective Communication to Relieve Straggler Situation in Hybrid Parallel LLM Training</h1>
+<ul>
+<li>arXiv：2612.27662</li>
+<li>作者：Khoa Ho, Hui Zhao</li>
+<li>发布：2026-12-16T23:52:45Z</li>
+<li>分类：cs.DC, cs.AR</li>
+<li>链接：https://arxiv.org/abs/2612.27662</li>
+<li>主题：AI Infra</li>
+</ul>
+<h2>摘要</h2>
+<p>Graphics Processing Units (GPUs) are the most popular hardware accelerators for artificial intelligence (AI) training today. As AI models and their training datasets have grown significantly in size and are no longer suitable for training on a single GPU, distributed training has become the standard. In distributed training, a model is sharded across multiple GPUs using one or more parallelism paradigms, such as data, tensor, pipeline, and sequence parallelism. During distributed training, GPUs periodically communicate and synchronize their execution states and data. A hybrid tensor- and sequence-parallelism approach requires multiple collective communication operations, such as AllReduce (AR), ReduceScatter (RS), and AllGather (AG). Since effective bandwidth is often the top priority, bandwidth-optimal ring algorithms are widely used for these operations. In the presence of stragglers, however, the symmetric and synchronous approach to collective communication becomes inefficient, wasting GPU resources and execution time as other ranks busy-wait for the straggler while remaining occupied without producing useful output. Furthermore, when stragglers are present, certain communication optimization techniques can become counterproductive by exacerbating the bottleneck caused by the straggler. We propose switching to an asymmetric and semi-asynchronous communication approach to mitigate straggler effects and improve overall training performance.</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

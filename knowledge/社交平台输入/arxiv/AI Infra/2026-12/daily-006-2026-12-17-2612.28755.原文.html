@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FlowShard: Breaking Serialization Bottlenecks in GPU Graph-Based Search</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/knowledge/">← 知识库</a></div>
+<h1>FlowShard: Breaking Serialization Bottlenecks in GPU Graph-Based Search</h1>
+<p class="meta">社交平台输入/arxiv/AI Infra/2026-12/daily-006-2026-12-17-2612.28755.原文.md　12 汉字</p>
+<h1>FlowShard: Breaking Serialization Bottlenecks in GPU Graph-Based Search</h1>
+<ul>
+<li>arXiv：2612.28755</li>
+<li>作者：Kejing Lu, Yusuke Matsui, Yoshiharu Ishikawa, Chuan Xiao, Jianbin Qin</li>
+<li>发布：2026-12-17T14:16:52Z</li>
+<li>分类：cs.DC, cs.AI, cs.AR, cs.DB, cs.IR</li>
+<li>链接：https://arxiv.org/abs/2612.28755</li>
+<li>主题：AI Infra</li>
+</ul>
+<h2>摘要</h2>
+<p>GPU graph-based ANNS exposes abundant parallelism in neighbor expansion and distance computation, but its per-query search loop is often limited by stateful candidate management. Generated candidates must claim query-local visited state, and promising candidates must update an ordered frontier that controls future expansion. These two paths introduce frequent serialization bottlenecks that conventional distance-centric GPU parallelism cannot solve. We present FlowShard, a CTA-local warp-sharded candidate-flow architecture that applies flow control before visited claiming and distributes the surviving work across independent state paths owned by warp shards and lanes. FlowShard performs warp-parallel flow-control testing, balanced exact-distance evaluation, and shard-local frontier maintenance within one query CTA. Active and deferred windows turn one centralized ordered frontier into multiple short, staged insertion paths. Across eight datasets on the RTX PRO 6000, FlowShard is up to 6.6x faster than the better of CAGRA and Jasper at 0.98 recall, and 2.7x faster in geometric mean for both k = 10 and k = 100 over the datasets on which FlowShard and a baseline both reach this recall. The A100 repeats the high-recall gain with a 2.5x geometric mean for k = 100.</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

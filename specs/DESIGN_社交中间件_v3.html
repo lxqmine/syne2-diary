@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>社交中间件设计 v3</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>社交中间件设计 v3</h1>
+<p class="meta">DESIGN_社交中间件_v3.md　4,370 汉字</p>
+<h1>社交中间件设计 v3</h1>
+<p><strong>摘要</strong>　本文给出满足 <code>REQ_社交中间件_v3.md</code> 的构造：一层函子族（适配器）、一个余极限（注册表）、一个自然变换族（引擎）、一个投影（记录与简报）、一个只读检查面（L2）。当前已实现检查面与测量工具（<code>cover.mjs</code>、<code>probe.mjs</code>、<code>serve.mjs</code>），引擎与注册表为既有插件代码，测试台按 §8 落地。文中所有阈值与命令可复算；实测基线见表 3。</p>
+<h2>1 分层与角色</h2>
+<p>| 层 | 模块 | 范畴角色 | 输入 → 输出 | 禁止 | |---|---|---|---|---| | L0 | <code>lib/session.mjs</code>、<code>lib/bili.mjs</code> | 边（数据） | — | 不做决策 | | L1 | <code>clients/&lt;k&gt;/src/{auth,endpoints,index}.mjs</code> | 函子 $F_k$ | $\mathbf{P}_k\to\mathbf{S}$ | 不触网之外的状态 | | L1 | <code>lib/engine.mjs</code> | 自然变换族 $\{\eta_k\}$ | 标准动作 × 平台 → 响应 | 不解析平台字段 | | L2 | <code>lib/registry.mjs</code> | 余极限 $\mathrm{colim}$ | $\{F_k\}\to\mathcal{R}$ | 不做权限、不读环境 | | L2 | <code>tools/social/cover.mjs</code> | 像的计算 $\mathrm{Im}F_k$ | $\mathcal{R}\to$ 覆盖表 | 不手写能力 | | L2 | <code>tools/social/probe.mjs</code> | 测量函子 | 平台 → 读数 | 不改平台数据 | | L2 | <code>tools/social/serve.mjs</code> | 呈现（终端） | 请求 → 响应 | 不重试、不缓存 | | L3 | <code>tools/social/maintain.mjs</code> | 投影 $\pi$ | 记录 + 覆盖 → 简报 | 不抓网络、不造信息 |</p>
+<p>判据（S1–S3）：把任一层替换为等价实现，其余层不改一行。</p>
+<h2>2 接口</h2>
+<pre><code>
+// L1 函子
+interface Adapter {
+  key: string;
+  endpoints: Record&lt;string, EndpointSpec&gt;;   // 动作 → 规格（method/path/params/sign/v）
+  semantic?: Record&lt;string, { sort?: string; unit?: string; paging?: string }&gt;; // C2
+  loss?: Record&lt;string, string[]&gt;;            // M2，空数组为断言
+  unsupported?: Record&lt;string, string&gt;;       // M8，含理由与复查条件
+}
+
+// L1 自然变换族
+engine.call&lt;K extends string, A extends string&gt;(k: K, a: A, opts?: CallOpts): Promise&lt;CallResult&gt;;
+interface CallResult { ok: boolean; appCode: number | null; status: number; ms: number;
+                       body: unknown; headers: Record&lt;string,string&gt;; layer?: Layer }
+
+// L2 余极限
+register(reg: Registry, a: Adapter): void;    // 同名覆盖，异名共存，语义不等记 conflicts
+cover(root: string): Promise&lt;{ platforms: PlatformRow[]; actions: ActionCoverage }&gt;;
+
+// L2 测量
+probeOne(ctx, platform, action, timeoutMs): Promise&lt;ProbeRow&gt;;
+interface ProbeRow { platform: string; action: string | null; ok: boolean; status: number | null;
+                     ms: number; items: number; where: string; empty: boolean; layer: Layer | null }
+
+// L2 呈现（只读）
+GET /x/v1/health | /cover | /probe?platform&amp;action&amp;timeout&amp;record | /calls?days | /maintain?days | /openapi.json
+// L3 投影
+maintain(days): Promise&lt;{ at; windowDays; status; coverage; changes; advice: string[] }&gt;;
+</code></pre>
+<h2>3 数据模型</h2>
+<pre><code>
+// .social/calls.jsonl（只增，白名单字段，无正文/无 token）
+{"ts":"2026-11-30T12:20:39.664Z","platform":"weibo","action":"hot","ok":true,
+ "empty":false,"items":51,"ms":174,"layer":null,"where":"data.realtime"}
+</code></pre>
+<p>| 字段 | 类型 | 约束 | |---|---|---| | <code>ts</code> | ISO8601 | 服务端生成 | | <code>platform</code>/<code>action</code> | string | 必须存在于注册表 | | <code>ok</code>/<code>empty</code> | bool | <code>empty</code> 与 <code>items===0</code> 同义 | | <code>items</code> | int | 递归找到的最长数组长度，或 <code>lines</code> | | <code>ms</code> | int | 单次调用耗时 | | <code>layer</code> | enum\|null | <code>auth|input|runtime|upstream|budget</code> | | <code>where</code> | string | 数组 JSON 路径，用于回答"料在哪"（R4） |</p>
+<p>覆盖表（派生，不落盘）：<code>{platform, actions[], verified[], count, verifiedCount, semantic, loss}</code> 与动作级 <code>{n, total, covered[], verified[], missing[]}</code>。</p>
+<h2>4 控制流</h2>
+<p><strong>读路径</strong>　<code>request → engine.call(k,a) → auth.prepare（cookie/签名）→ fetch → 分层判错 → CallResult</code>。 <strong>测量路径</strong>　<code>probeOne → engine.call → countItems(findArray) → where → record → 汇总</code>。 <strong>简报路径</strong>　<code>cover() ⊕ readCalls(days) → summarize → advice(模板) → JSON</code>。 <strong>冲突路径</strong>　<code>register</code> 发现同动作两适配器语义不等 → 入 <code>conflicts</code>，不合并（M5）。</p>
+<h2>5 错误代数</h2>
+<p>层语义与处置不可混用（错误是障碍分类，不是文案分类）：</p>
+<p>| 层 | 判据 | 可重试 | 处置 | |---|---|---|---| | <code>auth</code> | 401，或 403 且 body ≤48B | 否 | 补登录态；计入覆盖缺口 | | <code>sign</code> | 403 且 body ∈ (48,56] B | 否 | 检查签名/风控参数 | | <code>input</code> | 参数校验失败 | 否 | 修调用方 | | <code>upstream</code> | 5xx、连接重置 | 是，退避 3 次 | 熔断 5 分钟 | | <code>budget</code> | 超时、并发超限 | 是，仅一次 | 降并发/加缓存 | | <code>block</code> | 412（WAF）；fetch 直接抛（被挡/断网） | 是，仅一次 | 换指纹或退避；计入"到不了"而非"平台变了" | | <code>api</code> | 未知平台 / 未知动作 / 路径参数没给全 / 返回非 JSON | 否 | 修调用方或补端点；这条永远是我们写错 | | <code>runtime</code> | 上面都不是（兜底） | 否 | 先当 bug 查，别当平台变化 |</p>
+<p>障碍三分（M8）：<code>Abs</code> 在适配器内解决；<code>Twist</code> 由 <code>lib/browser.mjs</code>（CDP 租约）与 cookie 池承担，上层可见 <code>auth</code>；<code>Unlift</code> 落 <code>unsupported</code>，不重试。</p>
+<h2>6 成本模型</h2>
+<ul>
+<li>积：$T=\max_k t_k$，并发上限由最慢支路倒推；增加平台使 $T$ 单调不减。</li>
+<li>直和：同动作跨平台可并行，$T=\sum$ 仅当串行；预算按平台数线性增长。</li>
+<li>缓存：键 $(\text{platform},\text{action},\text{norm}(params))$，TTL 热榜 5 min、详情 1 h、文本 1 d；命中率入记录。</li>
+<li>分页：两段式（<code>count</code>→<code>list</code>），禁止全量拉取（R5）。</li>
+</ul>
+<p>实测（2026-11-30 20:18，九平台各一发）：<code>p50=165 ms</code>、<code>p95=1094 ms</code>、成功率 <code>6/9</code>；单平台耗时 bilibili 212 / douyin 926 / iqiyi 187 / tencent 692 / weibo 157 / westock 249；失败层 <code>auth×2</code>、<code>sign×1</code>。</p>
+<h2>7 暴露与鉴权</h2>
+<p>| 级别 | 实现 | 令牌 | 备注 | |---|---|---|---| | L0 | 纯函数导出 | 无 | 单测直调 | | L1 | 进程内模块 | 无 | 集成测试、同进程调用 | | L2 | <code>serve.mjs</code>（<code>127.0.0.1:4319</code>） | <code>Authorization: Bearer</code> | token 于金库 <code>social/api-token</code>（<code>.secrets/vault.json</code>，0600） | | L3 | <code>openapi.json</code> | 同上 | 外部 agent/看板按契约生成客户端 |</p>
+<p>硬约束：不接受 URL 参数传 token（会进历史/代理/Referer）；L2 不提供"任意工具调用"入口；写路径前缀 <code>/x/v1/w/*</code> 默认关闭。</p>
+<h2>8 测试台</h2>
+<pre><code>
+tools/social/test/
+  unit/           # T1：纯函数（qs、countItems/findArray、classify、chunk）
+  contract.mjs    # T2：每适配器恒等/复合/损失三检
+  natural.mjs     # T3：平台对两条路径
+  integration.mjs # T4：L2 端点 200/401/404 与 500 注入
+  stress.mjs      # T5：并发 1/4/16/64
+  fault.mjs       # T6：超时/401/403/空体/截断 JSON
+  compat.mjs      # T7：旧记录跑新代码
+</code></pre>
+<p>阈值（与 REQ §6 对齐）：</p>
+<p>| 测试 | 断言 | 当前状态 | |---|---|---| | T1 | 全绿 | 待写 | | T2 | 9/9 平台通过 | 待写 | | T3 | 每对平台一致或登记 | 待写 | | T4 | 端点契约 | 部分（health/maintain/401 已验） | | T5 | 64 并发 p95 &lt;2× 单并发 | 待测 | | T6 | 五类故障归层正确 | 待写 | | T7 | 旧记录可读 | 待写 |</p>
+<h2>9 指标与 SLO</h2>
+<p>| 指标 | 定义 | SLO | 来源 | |---|---|---|---| | 可用性 | probe 成功率 | ≥0.90 | <code>/x/v1/maintain.status.okRate</code> | | 延迟 | 读路径 p95 | ≤1500 ms | 同上 | | 覆盖率 | 动作覆盖 $\mathrm{cap}(a)$ 均值 | ≥0.60 | <code>/x/v1/cover</code> | | 记录完整 | 每次调用一行 | 100% | <code>calls.jsonl</code> 行数 vs probe 次数 | | 兼容 | 旧记录可读 | 100% | T7 |</p>
+<h2>10 演化路径</h2>
+<p>| 模式 | 允许改动 | 验收 | 现状差距 | |---|---|---|---| | M1 小修 | <code>endpoints.mjs</code> 一行 | diff &lt;20 行 + T1/T2 | 无阻碍 | | M2 留接口重构 | 组件内部；保留 L1/L2 签名 | T4 不回归 | <code>engine</code> 需保留 <code>call</code> 签名 | | M3 换实现 | 新增实现双跑 | 一致率 ≥95% | 分布式余极限未设计 |</p>
+<h2>11 与 v2 的差异（只列结构差异）</h2>
+<p>1. 需求从 21 条叙述式改为 24 条<strong>带验收谓词</strong>的表；每条可判真假。 2. 引入<strong>暴露矩阵 L0–L3</strong>，把"内部工具"与"对外契约"分开；此前只有"HTTP 面"一处。 3. 引入<strong>测试粒度表 T1–T8</strong>，每类给出入口命令与阈值；此前无测试规格。 4. 冲突从"上报"细化为"余极限不存在"的条件（语义四元组不等）。 5. 记录字段从"建议"改为<strong>白名单 + <code>where</code> 必填</strong>（回答"料在哪"）。 6. 成本模型给公式（积取 max、直和取和），并对 p95 与覆盖率设 SLO。</p>
+<h2>12 局限与风险</h2>
+<p>1. <strong>标准词汇表缺失</strong>：<code>hot</code> 仅覆盖 3/9，其余为方言；跨平台可比结论仍不可得。 2. <strong>自然性只可比形状</strong>：口径未声明，C2 无法自动判定。 3. <strong>层的粗化</strong>：粘合公理要求严格相等，工程只能近似；本设计不宣称满足层公理。 4. <strong>登记式一致</strong>：<code>capabilities.diff</code> 依赖人工登记，可能过期；无自动检测。 5. <strong>分布式未设计</strong>：多副本注册表的余极限唯一性、记录合并均未展开。 6. <strong>写路径未实现</strong>：幂等键、冲突合并、速率预算均停留在协议位。</p>
+<h2>13 复算命令</h2>
+<pre><code>
+node tools/social/cover.mjs --json
+node tools/social/probe.mjs --json --no-record
+node tools/social/maintain.mjs --json
+node tools/social/serve.mjs &amp;                                  # L2
+curl -s -H "Authorization: Bearer $(cat .social/api-token.txt)" http://127.0.0.1:4319/x/v1/maintain
+</code></pre>
+<h2>14 装配与生命周期</h2>
+<p>启动顺序固定为：读配置 → 建 session → <code>loadClients(root)</code> → <code>makeEngine</code> → 起 L2 服务 → 注册定时维护。任一步失败必须显式退出码，不允许"起来了但没加载"。</p>
+<p>| 阶段 | 失败模式 | 检测 | 处置 | |---|---|---|---| | 读配置 | 缺 token | 文件存在性 | 首页 401 + 提示生成命令 | | 载入适配器 | <code>endpoints.mjs</code> 语法错 | <code>import()</code> 抛错 | 该平台记 <code>error</code>，其余继续（余积容忍） | | 装配引擎 | 无 session | 构造返回值 | 直接退出 1 | | 起服务 | 端口占用 | <code>EADDRINUSE</code> | 换端口或退出，不静默降级 | | 定时维护 | 服务未起 | 探活 1 次 | 记一行"未起"进简报 advice |</p>
+<p>判据：<code>/x/v1/health</code> 的 <code>uptimeMs</code> 与 <code>callsToday</code> 必须同时可用；只有其中一个说明装配半途而废。</p>
+<h2>15 覆盖派生算法</h2>
+<pre><code>
+cover(root):
+  for k in sorted(readdir(clients)):
+    meta   ← platform.json          (缺失则 label=key)
+    eps    ← import(src/endpoints.mjs).endpoints
+    actions ← keys(eps)
+    verified← [a for a in actions if eps[a].v == 1]
+    emit {platform:k, actions, verified, count, verifiedCount}
+  union ← ⋃ actions
+  for a in union:
+    covered ← [k for k in platforms if a ∈ k.actions]
+    missing ← K \ covered
+    emit {n:|covered|, total:|K|, covered, verified, missing}
+</code></pre>
+<p>复杂度 $O(|K|\cdot|A|)$；对九平台、82 动作实测 &lt;40 ms。<strong>不落盘</strong>：落盘即产生第二副本，与 <code>endpoints.mjs</code> 漂移（这正是 DSH 的 <code>bundles</code> 双写者问题）。</p>
+<h2>16 浏览器租约与并发</h2>
+<p>需要浏览器会话的平台（douyin、xiaohongshu、x）共用同一个 headless Edge，因此必须串行化访问。</p>
+<ul>
+<li>租约：进程内互斥量，键为 <code>browser</code>；获取超时 15 s，超时归 <code>budget</code> 层。</li>
+<li>队列：先进先出，长度上限 8；超出直接拒绝（快速失败优于堆积）。</li>
+<li>冷却：同一平台连续 3 次 <code>sign</code>/<code>auth</code> 失败 → 冷却 5 min 并记一行，冷却期内直接返回 <code>{layer:'budget'}</code>。</li>
+</ul>
+<p>推论：读路径的 $T=\max_k t_k$ 在浏览器平台上是<strong>排队时间</strong>而非网络时间，故 N1 的 p95 目标只对无浏览器平台成立；含浏览器平台的 p95 目标放宽到 3 s，并必须在简报中分开统计。</p>
+<h2>17 记录写入与轮转</h2>
+<ul>
+<li>写入：同步 <code>appendFileSync</code> 一行；失败只吞（已在代码中注明理由），因为落盘失败不应让测量消失。</li>
+<li>轮转：按日切 <code>calls-YYYY-MM-DD.jsonl</code>，单文件 &gt;100 MB 强制切；保留 90 天。</li>
+<li>回放：<code>readCalls(root, days)</code> 是唯一读入口；坏行跳过（截断的最后一行是常态），跳过的行数计入简报 <code>changes.skipped</code>。</li>
+<li>隐私：白名单字段；<code>record()</code> 在写之前删除 <code>error</code>（错误正文可能含响应体片段）。</li>
+</ul>
+<h2>18 与外部同类设计的映射</h2>
+<p>| 本设计 | 外部对应 | 差异 | |---|---|---| | L2 <code>/x/v1/probe</code> | Prometheus 的 pull 模型 / probe（blackbox_exporter） | 我们由调用方主动触发，无时间序列库 | | L2 <code>/x/v1/health</code> | k8s liveness | 我们区分"进程活"与"平台通"两层 | | L3 <code>openapi.json</code> | OpenAPI 3.1 | 一致；用于看板与外部 agent 生成客户端 | | 记录 <code>calls.jsonl</code> | OTel span（裁剪版） | 只保留时长/结果/层，不含 trace 上下文 | | <code>cover</code> | Backstage catalog（组件能力表） | 我们是派生而非登记 | | 引擎 ↔ 适配器 | LSP 的 client/server | 我们单向（引擎调适配器），不做双向请求 | | 未来多实例注册表 | CRDT / 版本向量 | 未实现；先本地单副本 |</p>
+<p>多 agent 看板的形态在本设计里是：一个后端（L2）聚合状态，多个前端/agent 各自读 L3 契约；后端不区分调用者身份，只按 token 与白名单限制可见字段。</p>
+<h2>19 分布式预案（接口预留，不实现）</h2>
+<ul>
+<li>注册表副本：以 <code>(platform, action, semanticHash)</code> 为键做 LWW-Element-Set；冲突进 <code>conflicts</code>，由维护者裁决。</li>
+<li>余极限唯一性：多副本下 pushout 唯一性要求全序优先级；本设计用 <code>(updatedAt, nodeId)</code> 字典序模拟全序，并承认它是<strong>选择</strong>而非定理。</li>
+<li>记录合并：按 <code>ts</code> 去重（同一 <code>(platform,action,ts)</code> 视为同一次调用），不合并 <code>items</code>。</li>
+<li>探针归属：每个平台同一时刻只允许一个实例处于"探针租约"，租约失联 30 s 自动释放（避免脑裂期间重复打平台）。</li>
+</ul>
+<h2>20 变量与凭据：空间 + 时间的协同管理</h2>
+<p>此前 token、key、cookie 散在六处（<code>.social/api-token.txt</code>、<code>.wx/api-token.txt</code>、<code>.wx/token.json</code>、<code>.tmp/mini-key.txt</code>、<code>tools/push/config.json</code>、<code>.social/cookies.json</code>），每一处都是一份副本，改一处忘一处——这就是"配置双写者"在凭据上的形态。改为一个金库 + 三条规则。</p>
+<p><strong>空间维</strong>：金库 <code>.secrets/vault.json</code>（0600，原子替换：写 <code>.tmp</code> 后 <code>rename</code>）。条目名是 <code>namespace/name</code>，命名空间按所有者划分：<code>social/*</code>（检查面）、<code>wx/*</code>（微信）、<code>mini/*</code>（自建 agent）、<code>push/*</code>（推送）。读优先级固定为 <strong>环境变量 &gt; 金库 &gt; 旧文件</strong>（迁移期兜底），迁移完成后删旧文件即可，不需要改调用方。</p>
+<p><strong>时间维</strong>：每个条目带 <code>createdAt</code>、<code>updatedAt</code>、<code>ttlDays</code>（硬过期）、<code>rotateDays</code>（建议轮换）；审计 <code>.secrets/audit.jsonl</code> 只记 <code>{ts, op, name, from}</code>，<strong>不记值</strong>。由此三个问题可被机器回答：哪些已过期、哪些该轮换、哪些从来没被读过（<code>neverUsed</code>——存了没人用，等于没有）。</p>
+<p><strong>三条硬规则</strong>：</p>
+<p>1. <strong>不落第二副本</strong>。令牌只写金库；旧文件由 <code>import</code> 收编后删除（幂等：已存在则跳过）。 2. <strong>不进 URL、不进日志、不进记录</strong>。L2 只认 <code>Authorization: Bearer</code>；<code>record()</code> 白名单字段不含凭据；审计不含值。 3. <strong>打印必打码</strong>。<code>get</code> 默认 <code>abcd…wxyz（长度）</code>，<code>--show</code> 才明文，且明文读取本身就是一次审计事件。</p>
+<p><strong>与暴露级别的关系</strong>：L0/L1 不接触凭据（进程内已持有）；L2 的 Bearer 来自金库；L3 只拿到 <code>openapi.json</code> 与 token 本身，拿不到其余条目。</p>
+<p><strong>当前金库状态（2026-11-30 20:33）</strong>：6 条，过期 0，该轮换 0；<code>social/api-token</code>、<code>wx/bot-token</code>、<code>mini/deepseek-key</code>、<code>push/pushplus-token</code>、<code>wx/api-token</code>、<code>wx/baseurl</code>。检查面已切到金库读取（重启后 <code>vault-token=200</code> 验证），<code>selftest</code> 14 条全过。</p>
+<p><strong>未做</strong>：<code>cookies.json</code> 不进金库——它是<strong>状态</strong>不是凭据（会频繁变化、结构复杂、按平台分槽），放进金库会让"轮换"语义失效；它的治理是"登录态过期"而不是"轮换密钥"。</p>
+<h3>20.1 记录只有一个落盘点（2026-11-30 补）</h3>
+<p>此前 <code>.social/calls.jsonl</code> 只有探活工具 <code>probe.mjs</code> 在写，工具调用（<code>engine.call</code>）完全不记——于是"调用记录"只反映我手动测过的那几次，维护者看到的趋势是假趋势。现在改为：<code>plugins/dsh-social/lib/engine.mjs</code> 的 <code>tracedCall</code> 是唯一落盘点，工具、检查面、维护者探活都从它过。</p>
+<p>写入口只有一个：<code>engine.recordCall</code>（工具、检查面、探活都从引擎过）。探活曾自己 <code>appendFileSync</code> 过一次，结果是同一次调用两行、一行还缺 <code>source</code>——2026-11-30 评审时删掉，<code>calls.jsonl</code> 从 1605 行清回 750 行（794 行是测试假平台，61 行是旧格式）。测试与压测用 <code>SOCIAL_RECORD</code> 把记录写到别处。</p>
+<p><code>calls.db</code> 是记录层的实验件（SQLite，供 psql 迁移前比较），不是第二份权威；权威只有 <code>.social/calls.jsonl</code>。</p>
+<p>两个已知差异，写在记录字段里而不是藏着：探活行带 <code>empty: true/false</code>（它解析响应体、能判空），引擎行是 <code>empty: null</code>（引擎不二次解析响应体，只判成败与耗时），并带 <code>source: "engine"</code>。维护者的"空结果占比"只统计能判空的行——分母比总调用数小，这是诚实的，不是漏洞。</p>
+<h2>21. 平台代码归位与 cookie 新鲜度（2026-11-30）</h2>
+<p><strong>归位</strong>：<code>lib/bili.mjs</code>（wbi 签名 + buvid + 字幕）已搬进 <code>clients/bilibili/src/sign.mjs</code>。 理由是原来那条依赖方向是反的（平台细节住在 <code>lib/</code>，所有平台都要经过它）， 现在只剩下 <code>lib/platforms.mjs</code>（遗留聚合层）显式引用客户端，方向变成 lib → clients，且只有一处。</p>
+<p>| 位置 | 之前 | 现在 | |---|---|---| | B 站签名 | <code>lib/bili.mjs</code>（谁都能 import） | <code>clients/bilibili/src/sign.mjs</code>（只有 bilibili 客户端与遗留聚合层用） | | 客户端实现 | 241 行住在 lib/ | 293 行住在 clients/bilibili/src/ |</p>
+<p><strong>新鲜度</strong>：<code>login.mjs</code> 存 cookie 时同时写 <code>.social/session-meta.json</code> （<code>{logins:{&lt;平台&gt;:{at,cookies,signed}}}</code>），维护者据此提前提示而不等 401：</p>
+<ul>
+<li><code>≥21 天</code> → "先发一发只读探活，412/401 就重登"，并给出可直接复制的 <code>login.mjs &lt;平台&gt; 90</code>；</li>
+<li><code>signed:false</code> → "上次存的是游客 cookie"，需要登录态的接口会静默变空，这是 4.1 节"空不等于没有"的事前信号。</li>
+</ul>
+<p>读不到 meta 时退化成 <code>cookies.json</code> 的 mtime（只有 <code>login.mjs</code> 写这个文件，所以 mtime 等价于"最后一次登录"）。 不新建第二份状态文件，仍守 §20 的"同一个值只留一份"。</p>
+<h2>22 三个策略与两个占位（2026-11-30）</h2>
+<h3>三个策略：管"别把平台惹毛"</h3>
+<p>| 策略 | 默认 | 位置 | 为什么这样定 | |---|---|---|---| | 限流 | 每平台 30 次/分、桶 5 | <code>engine.mjs</code> <code>takeToken</code> | 打到平台侧换 429，会连带 30 s 冷却，代价比本地等更贵；桶按平台分，因为十家的限额不同而我们都不知道具体值 | | 冷却 | 412 → 5 min、429 → 30 s、5xx → 5 min、断网 → 10 s | <code>engine.mjs</code> <code>cool</code> / <code>checkCooldown</code> | 412 是 WAF 已经记住你了，再打只会更长；5 min 是"人去看一眼日志"的时间 | | 重试 | 最多多试 1 次、退避 300 ms；仅 5xx 与超时；仅 GET 或 <code>idempotent:true</code> | <code>engine.mjs</code> <code>withPolicy</code> | POST 重试等于重复下单；403 重试等于拿错凭据硬撞 |</p>
+<p>三条都可配（<code>config.rate</code> / <code>config.cooldown</code> / <code>config.retry</code>），关掉传 <code>rate.perMin = 0</code>、<code>retry.max = 0</code>。状态全在内存，不落盘、不新增服务；进程重启即清空——这是刻意的，冷却不该跨重启继承（否则一次误判会压住一小时）。</p>
+<h3>两个占位：接口先定，实现留空</h3>
+<p>| 占位 | 文件 | 现在能做什么 | 什么时候才真做 | |---|---|---|---| | 跨平台同语义 | <code>lib/semantic.mjs</code> | <code>semanticOf()</code> 可读标注，未标注返回 <code>null</code>；<code>align()</code>/<code>shapes()</code> 报 <code>block/pending</code> | 任一标准动作 ≥3 家能标上 <code>semantic</code>，且三家条目数能被同一个函数读出 | | 并发编排 | <code>lib/fanout.mjs</code> | <code>readMany()</code> 报 <code>block/pending</code> | 先补全局配额（不是每平台）、取消传播、部分失败形状；判据是串行 vs 并发 p95 差 &gt;2 倍且 64 并发失败率不升 |</p>
+<p>占位一律<strong>报错而不返回空</strong>：<code>{items: []}</code> 会被人当成"平台没数据"，<code>block/pending</code> 至少让人知道这条路还没修。<code>selftest</code> 里有两条断言钉住这一点。</p>
+<h2>§23 凭据在哪、怎么一家一家接</h2>
+<p><strong>唯一存放处</strong>：跟包走，<code>F:\workspace\syne2\dist\social-middleware-2026-11-30\.secretsault.json</code>（0600，写 <code>.tmp</code> 后 rename 原子替换），审计在同目录 <code>audit.jsonl</code>（只记 <code>{ts,op,name,from}</code>，不记值）。包里的 <code>.gitignore</code> 已写 <code>.secrets/</code>，打包脚本重打包前会先把 <code>.secrets</code> 挪出去、打完再挪回来（<code>tools/social/pack.mjs</code>），所以打包不会丢凭据。旧的 <code>.social/api-token.txt</code>、<code>.wx/api-token.txt</code>、<code>.tmp/mini-key.txt</code> 已删，不再有第二副本；工作区根的 <code>.secrets/</code> 也不再使用，<code>tools/secrets/lib.mjs</code> 的 <code>vaultHome()</code> 先找包内、再退回根。</p>
+<p><strong>取值顺序</strong>：金库 &gt; 环境变量（名字由条目名派生：<code>x/bearer</code> → <code>X_BEARER</code>、<code>youtube/key</code> → <code>YOUTUBE_KEY</code>）。环境变量排第二是为了「临时换值不改盘」，不是主力。</p>
+<p><strong>一家的接入 = 三步，不动引擎、不动别家</strong>： 1. 往金库放一条：<code>node tools/secrets/cli.mjs set x/bearer &lt;值&gt; --note "X API" --rotate 90</code> 2. 在这一家的 <code>clients/&lt;平台&gt;/src/endpoints.mjs</code> 上声明要哪一条（三种写法）：</p>
+<ul>
+<li>走 Bearer 头：<code>"secret":"x/bearer"</code>（头名默认 <code>authorization</code>，前缀默认 <code>Bearer </code>，可用 <code>secretHeader</code>/<code>secretPrefix</code> 改）</li>
+<li>走 query：<code>"secret":"youtube/key","secretIn":"query","secretParam":"key"</code></li>
+<li>走 cookie：不用金库，<code>tools/secrets</code> 里也没有它的位置——cookie 是<strong>状态</strong>不是凭据，由 <code>tools/social/login.mjs</code> 写 <code>.social/cookies.json</code>，并在 <code>.social/session-meta.json</code> 记登录日期</li>
+<p>3. 验：<code>node tools/social/probe.mjs --platform &lt;平台&gt; --action &lt;动作&gt;</code>，缺凭据时会直接报 <code>auth: 缺凭据 &lt;名字&gt;（金库或 &lt;ENV&gt;），先 node tools/secrets/cli.mjs set &lt;名字&gt; &lt;值&gt;</code>，不会打到平台侧。</p>
+</ul>
+<p><strong>十家现状（2026-11-30 深夜，删掉 iqiyi/tencent_video/juejin/x/youtube 之后）</strong></p>
+<p>| 平台 | 凭据 | 状态 | |---|---|---| | bilibili | cookie | 已登（<code>SESSIONDATA</code>/<code>bili_ticket</code>），<code>nav</code> 回 <code>isLogin:true</code>；匿名也能读热榜 | | douyin | cookie | 已登（67 条含 <code>sessionid</code>）；热榜 HTTP 直连，detail/comments/search 走 <code>via:'browser'</code> | | weibo | cookie + visitor | 已登（uid 7918984140）；无 cookie 时退回 visitor 读热榜 | | xiaohongshu | cookie | 已登（3 条）；<code>feed</code> 走 <code>via:'html'</code> 取 SSR 数据，API 签名不碰 | | westock | WorkBuddy 解出的 OAuth token | 走 <code>tools/stock/westock.mjs</code>，不进金库（三天一会话，自动刷新） | | ths | 无 | 匿名可读热点榜（登录保护，按匿名用） | | em | 无 | 匿名可读 7×24 快讯（登录保护，按匿名用） | | tgb | cookie（未验） | 榜单免登录；账号暂未用上 | | xueqiu | cookie <code>u</code> + <code>xq_a_token</code>（到期 2026-12-30） | 热榜/报价通；<code>/statuses</code> 过 WAF | | cls | 无（签名自算） | <code>sign = md5(sha1(按 key 排序的 query))</code>，匿名可读电报 |</p>
+<p><strong>为什么不是每家一个配置文件</strong>：一份凭据一个来源，改值只改一处、失效只在一条命令里能看出来；两家各写一份的结果是"改了 A 忘了 B"，之前 <code>.social/api-token.txt</code> 与两个服务各读各的，已经把这个问题演过一遍。</p>
+<h2>23. <code>via</code> 通道：签名算不出来时，让页面自己算</h2>
+<p><strong>问题</strong>：有些平台的读接口要前端签名（抖音 <code>a_bogus</code>、小红书 <code>x-s</code>/<code>x-t</code>）。逆算法成本高且天天变；不逆又读不到。</p>
+<p><strong>做法</strong>：端点可以声明 <code>"via": "&lt;通道&gt;"</code>，引擎不再走自己的 HTTP 分支，而是调用客户端的 <code>via_&lt;通道&gt;</code> 函数。引擎不认识签名，客户端认识。</p>
+<pre><code>
+// lib/engine.mjs:117 一带
+if (spec.via &amp;&amp; typeof client[`via_${spec.via}`] === 'function') {
+  return client[`via_${spec.via}`]({ id, spec, opts, config, fail, root, session, getSecret });
+}
+</code></pre>
+<p>两条已用上的通道：</p>
+<p>| 通道 | 谁用 | 怎么做 | 代价 | |---|---|---|---| | <code>via:'html'</code> | 小红书 <code>feed</code>、<code>search_page</code> | 带 cookie 取 HTML，解析服务端渲染的 <code>window.__INITIAL_STATE__</code>（<code>new Map(...)</code> 要先按括号配平剔掉才 <code>JSON.parse</code>） | 1.5 s；只拿首屏 30–35 条，翻页要 cursor 走 API | | <code>via:'browser'</code> | 抖音 <code>detail</code>/<code>comments</code>/<code>search_*</code> | 起 headless Edge（带登录档案），让页面自己发那条带 <code>a_bogus</code> 的 XHR，CDP <code>Network.responseReceived</code> 收体 | 9–12 s；本机要能起 Edge；搜索页仍可能掉验证码 | | <code>via:'subtitle'</code> | B 站 <code>subtitle</code> | 链式三步：<code>view</code> 拿 aid/cid → <code>player/wbi/v2</code> 拿字幕真地址（<code>view</code> 里那个 <code>subtitle_url</code> 是空串）→ 取 <code>aisubtitle</code> json，合并成 <code>lines</code>/<code>text</code>/<code>bullets</code> | 0.9 s；598 行 / 6,832 字；无字幕时直接报 <code>api</code> 层不返空 |</p>
+<p><strong>为什么不是"整家 invoke"</strong>：<code>client.invoke</code> 是整家接管（westock 的 MCP 就是这样，整条协议不是 HTTP）。小红书和抖音都还有大量免签名动作要走正常 HTTP，整家接管等于把它们也塞进浏览器，代价翻十倍。所以做成<strong>端点级</strong>。</p>
+<p><strong>修完的实测</strong></p>
+<ul>
+<li>小红书 <code>feed</code>：<code>GET+SSR</code> 200、1,475 ms、<strong>31–35 条</strong>（带 <code>id</code>/<code>title</code>/<code>author</code>/<code>likes</code>/<code>xsec_token</code> 详情链接），零签名。</li>
+<li>抖音 <code>detail</code>（aweme_id <code>7699085270469927353</code>）：<code>CDP</code> 11,432 ms，拿到 <code>desc</code>「我不难过 孙燕姿」、<code>author</code> 路飞文、<code>digg</code> 2540、<code>comment</code> 56、<code>share</code> 140、<code>collect</code> 186、<code>duration_s</code> 69、<code>hashtags</code>。</li>
+<li>抖音 <code>search_item</code>：11,171 ms，落在 <code>block: 搜索页掉进验证码中间页</code> —— 如实报，不假装成功。</li>
+<li>B 站 <code>subtitle</code>（<code>BV1yf1QzXEpz</code> 充电稿）：918 ms、598 行、6,832 字、<code>lan: ai-zh</code>，比 whisper 转写（4–6 分钟）快两个数量级。</li>
+<li>抖音 <code>detail</code> 加<strong>档案自愈</strong>：标题含「验证码」且零响应 → 自动换新档案重试一次（<code>.tmp/dy-auto-N</code>，端口 <code>9227+N</code>），实测脏档案 22.9 s 拿到同一条详情。</li>
+<li>回归：<code>check</code> 10 家 59 动作 0 问题、<code>selftest</code> 34/34、<code>audit</code> 15 项 0 失败。</li>
+</ul>
+<p><strong>没做的</strong>：<code>via</code> 通道的动作不走遥测（体不是引擎拿的，<code>recordCall</code> 在 HTTP 分支里），所以 <code>calls.jsonl</code> 里看不到它们。要么把记录提到 <code>call()</code> 出口，要么接受这个洞；现在接受，并在 <code>使用_社交中间件_v1.md</code> 里写明。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>300 案 · 第三轮（结构、行为、组件）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>300 案 · 第三轮（结构、行为、组件）</h1>
+<p class="meta">实验_300案_第三轮_v1.md　623 汉字</p>
+<h1>300 案 · 第三轮（结构、行为、组件）</h1>
+<p>2026-11-30。对象是社交中间件本体，不是外部平台。300 案分三组，各 100：</p>
+<ul>
+<li><strong>A 静态结构</strong>：10 家客户端 × 10 项（key 等于目录名、label 非空、auth 合语法、loss ≥3 条、loss 无重复、endpointCount 等于真实条数、host 是裸域名、path 以 <code>/</code> 开头、<code>v∈{0,1}</code>、verified ⊆ 动作）。</li>
+<li><strong>B 引擎行为</strong>：20 个假场景 × 5 条断言（ok / layer / 打到网络的次数 / status / 一条自定义）。场景覆盖 200、json 路径写错、大对象截断、maxChars 放开、429、5xx（GET、POST、POST 标幂等）、403、401、412、fetch 抛错、缺 host、path 不以 <code>/</code> 开头、未知平台、未知动作、桶空、冷却期内、有凭据、缺凭据。</li>
+<li><strong>C 组件与一致性</strong>：10 块 × 10 条（覆盖表、schema/validate、root 与包布局、两个占位、错误层与源码是否一致、probe 解析、记录与隔离、包内可跑、文档与代码一致、交付物完整）。</li>
+</ul>
+<p>结论：<strong>A 100 过、B 100 过、C 100 过，0 失败</strong>。同一批改动后 <code>test/selftest.mjs</code> 34 过 0 败、<code>tools/social/audit.mjs</code> 15 项 0 败、<code>lab3</code> 150/150、包内 <code>scripts/verify.mjs</code> 全过。</p>
+<h2>打出来的五条真缺陷</h2>
+<p>1. <strong>5xx 的冷却挡住了自己的重试。</strong> <code>withPolicy</code> 在 catch 里先 <code>cool(key, CD.upstream)</code>（5 分钟），下一轮进来先 <code>checkCooldown</code> → 直接被自己的冷却挡住，<code>RT.max=1</code> 的重试等于不存在。修法：冷却只在"最后一次失败之后"落下，重试那一轮不查冷却。 2. <strong>403 判级用的是 body 字节数。</strong> 原来写 <code>bytes &lt;= 48 ? 'uifid' : bytes &lt;= 56 ? 'signature'</code>，一个 6 字节的 <code>denied</code> 就被判成 uifid 级、归到 <code>sign</code>。修法：看正文有没有风控特征（<code>uifid</code>/<code>风控</code>/<code>风险</code>/<code>-352</code>/<code>v_voucher</code>），没有就归 <code>auth</code>。 3. <strong><code>fail()</code> 不带上游状态码。</strong> 401/403/412/429/5xx 全丢 <code>status</code>，排查时只有一句话。修法：<code>fail(layer, msg, { status })</code>，四处补上。 4. <strong>schema 的 <code>loss</code> 只要一条。</strong> 规矩是"至少三条"，schema 写成 <code>minLen: 1</code>，于是一条 loss 也能过加载期校验。修法：<code>minLen: 3</code>。 5. <strong><code>findRoot</code> 不统一路径分隔符。</strong> 同一个根能返回 <code>F:\…</code> 和 <code>F:/…</code> 两种写法，调用方 <code>===</code> 比不过。修法：返回前统一转正斜杠（用 <code>split(String.fromCharCode(92)).join('/')</code>，避免正则转义在多层引用里被打散）。</p>
+<h2>我自己写错的四处（测试的谎）</h2>
+<ul>
+<li>假 endpoint 的 <code>host</code> 写成 <code>https://t.example</code>，而引擎自己拼 <code>https://${host}</code> → URL 变 <code>https://https://…</code>，20 个场景全落到 <code>block</code>。</li>
+<li>B 场景的第 5 个元素（<code>twice</code>/<code>rate</code>/<code>maxChars</code>/<code>key</code>）没解构，于是"限流不打网络""412 冷却""maxChars 放开"三组根本没触发，测的是默认参数。</li>
+<li>以为 <code>checkShape</code> 会抛，实际返回错误数组 → 三条 schema 断言一直红。</li>
+<li>以为 <code>vault.json</code> 的顶层键是 <code>secrets</code>，实际是 <code>{version, updatedAt, items}</code>。</li>
+</ul>
+<h2>一条教训</h2>
+<p>成功时的层口径不统一（有的写 <code>'ok'</code>、有的写 <code>null</code>），会让 300 案里永远红两条。常红的案子等于不存在——红久了就没人看。断言要跟实现用同一套口径，口径变了先改断言，再改实现。</p>
+<h2>工件</h2>
+<ul>
+<li>跑法：<code>node tools/social/lab4.mjs</code>，输出 <code>dist/lab4-2026-11-30/{all.json,report.md}</code>。</li>
+<li>报告尾行的 <code>PASS 300/300</code> 与 <code>report.md</code> 里的 <code>总 300，失败 0</code> 是同一份数据的两种写法。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

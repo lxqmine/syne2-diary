@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>后端协议契约 v1</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>后端协议契约 v1</h1>
+<p class="meta">后端_协议契约_v1.md　1,247 汉字</p>
+<h1>后端协议契约 v1</h1>
+<blockquote>目标：把「社交采集 → 数据 → 决策 → 出口」做成一个<strong>带 agent 管理决策的后端</strong>，</blockquote>
+<blockquote>让外部平台、人、agent、模型这四类调用方各自拿到一份稳定的契约，而不是各写各的格式。</blockquote>
+<blockquote></blockquote>
+<blockquote>一句话：<strong>REST 给人，MCP 给 agent，OpenAI 契约只给模型网关，ACP/A2A 先不碰。</strong></blockquote>
+<h2>1. 协议选型（各归各的位置）</h2>
+<p>| 调用方 | 协议 | 为什么 | | --- | --- | --- | | 人 / 后台 UI / 运维 | <strong>REST + OpenAPI 3.1</strong>，<code>/v1</code> | 通用、好调试、浏览器直接调 | | agent（模型） | <strong>MCP JSON-RPC 2.0</strong>（streamable HTTP；本地可 stdio） | tool schema 就是 JSON Schema，和 function call 同源 | | 模型调用 | <strong>OpenAI 兼容</strong>（Responses / Chat Completions），仅限模型网关边界 | 只是提供给 LLM provider 的接口，不是后端自身的对外协议 | | 本地 agent（编辑器类） | 暂不接 ACP | ACP 面向 IDE ↔ agent，不是后端决策服务 | | 多 agent 跨进程/跨组织 | 暂不接 A2A，先用队列 | 有独立 agent 互相派活、或要对外暴露 agent 时再上（Agent Card + <code>tasks/send</code>） | | 外部平台 | 各平台私有 REST（见 <code>agent-specs/平台参考/</code>） | 不公开、不稳定，由 adapter 收口，不直接暴露给 agent |</p>
+<p>硬规则：</p>
+<p>1. <strong>同一份 JSON Schema 同时生成 MCP tool、OpenAI function call、REST 文档</strong>，不允许手抄三份。 2. 外部平台凭证只进 <code>.social/social.yaml</code> / vault，<strong>不进代码、不进 prompt、不进日志</strong>。 3. agent 只能调 MCP 工具，<strong>不能直接查库</strong>；写操作必须 <code>sideEffect: write</code> + 审批 scope。 4. 任何数字可复算，取不到进缺口表，不估不编（与报告口径一致）。</p>
+<h2>2. 外部面 external 需要提供什么</h2>
+<p>| 平台 | 要提供 | 备注 | | --- | --- | --- | | B站 | cookie（可空；SESSDATA 可选） | wbi 签名自动算 | | 微博 | cookie；visitor 自动兜底 | | | 雪球 | <code>xq_a_token</code> cookie | | | 淘股吧 | cookie | | | 财联社 / 东财 / 同花顺 / HN | 无 | 公开接口 | | GitHub | fine-grained token（只读 repo 即可） | 走 <code>github_api</code> | | westock | secret | 它家 MCP / JSON-RPC | | tzx 投科学 | <code>stock_auth</code> JWT cookie | 已进 <code>social.yaml</code> | | 抖音 | 登录态 Edge（关卡窗口 / profile）+ UA 覆盖 | detail/comments/search 走浏览器自签 | | 小红书 | 登录态 Edge 关卡窗口（<code>gate-xhs</code>） | x-s 页面自签 |</p>
+<p>外部响应统一信封（现有 <code>lib/engine.mjs</code> 已在做）：</p>
+<pre><code>
+{ "ok": true, "platform": "bilibili", "endpoint": "search", "status": 200,
+  "body": {}, "headers": {}, "ms": 320, "trace": "…", "error": null }
+</code></pre>
+<p>错误分层（固定枚举，agent 按层决策）：<code>input | auth | sign | block | budget | upstream | policy</code>。</p>
+<h2>3. 内部四角色（职责分离）</h2>
+<p>| 角色 | 只做什么 | 写什么 | 读什么 | | --- | --- | --- | --- | | 采集者（adapters） | 调外部接口、归一化 | raw 表 / <code>.social/calls.jsonl</code> | 凭证、schema | | 账本（ledger） | 只追加，不改历史 | decision / verdict / event | 无 | | 决策者（agent） | 读数据、提决策、结算 | decision、verdict | raw、metric、账本 | | 出口（publisher） | 只读结果、发通知/发布 | 发送记录 | 决策、报告 |</p>
+<p>四个角色之间<strong>不互相直接调用</strong>，只通过库和事件通信。</p>
+<h2>4. 契约对象（JSON Schema draft 2020-12）</h2>
+<h3>4.1 Tool</h3>
+<pre><code>
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://syne2/contracts/tool.schema.json",
+  "title": "Tool",
+  "type": "object",
+  "required": ["name", "description", "inputSchema", "sideEffect"],
+  "properties": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_.]*$" },
+    "description": { "type": "string" },
+    "inputSchema": { "type": "object" },
+    "outputSchema": { "type": "object" },
+    "sideEffect": { "enum": ["read", "write"] },
+    "scopes": { "type": "array", "items": { "type": "string" } },
+    "timeoutMs": { "type": "integer", "minimum": 1 },
+    "rate": { "type": "object", "properties": { "perMin": { "type": "integer" }, "burst": { "type": "integer" } } }
+  }
+}
+</code></pre>
+<h3>4.2 Decision（核心对象）</h3>
+<pre><code>
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://syne2/contracts/decision.schema.json",
+  "title": "Decision",
+  "type": "object",
+  "required": ["id", "asOf", "actor", "target", "action", "claim", "evidence", "expiresAt"],
+  "properties": {
+    "id": { "type": "string" },
+    "asOf": { "type": "string", "format": "date" },
+    "actor": { "type": "string", "description": "哪个 agent/角色提的" },
+    "target": { "type": "string", "description": "标的/主题/系统" },
+    "action": { "type": "string", "description": "watch | hold | reduce | add | publish | none" },
+    "horizon": { "type": "string", "description": "期限，如 3d / 10d / 1w" },
+    "claim": { "type": "string", "description": "可证伪的一句话" },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["source", "ref"],
+        "properties": { "source": { "type": "string" }, "ref": { "type": "string" }, "value": {} }
+      }
+    },
+    "expiresAt": { "type": "string", "format": "date" },
+    "verdict": { "enum": ["pending", "hit", "miss", "void"] },
+    "voidReason": { "type": "string" },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+  }
+}
+</code></pre>
+<p>约束：</p>
+<ul>
+<li><code>claim</code> 必须能被次日/到期数据打掉；不写「继续观察」。</li>
+<li><code>expiresAt</code> 到了未经结算的自动转 <code>void</code>（<code>voidReason: "expired"</code>）。</li>
+<li><code>verdict</code> 一旦结算不可改（打脸也要留）。</li>
+</ul>
+<h3>4.3 Task</h3>
+<pre><code>
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://syne2/contracts/task.schema.json",
+  "title": "Task",
+  "type": "object",
+  "required": ["id", "type", "input", "status"],
+  "properties": {
+    "id": { "type": "string" },
+    "type": { "type": "string", "description": "report | patrol | push | backtest | research | other" },
+    "input": { "type": "object" },
+    "constraints": { "type": "object", "description": "deadline、budget、scope 等" },
+    "deadline": { "type": "string", "format": "date-time" },
+    "status": { "enum": ["queued", "running", "done", "failed", "cancelled"] },
+    "result": { "type": "object" }
+  }
+}
+</code></pre>
+<h3>4.4 Event（审计信封）</h3>
+<pre><code>
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://syne2/contracts/event.schema.json",
+  "title": "Event",
+  "type": "object",
+  "required": ["id", "at", "type", "source"],
+  "properties": {
+    "id": { "type": "string" },
+    "at": { "type": "string", "format": "date-time" },
+    "type": { "type": "string", "description": "decision.proposed | decision.settled | task.started | task.finished | data.ingested | push.sent" },
+    "source": { "type": "string" },
+    "traceId": { "type": "string" },
+    "payload": {}
+  }
+}
+</code></pre>
+<h2>5. MCP 工具清单（给 agent）</h2>
+<p>| 工具 | 作用 | sideEffect | scope | 输入 | 输出 | | --- | --- | --- | --- | --- | --- | | <code>social.endpoints</code> | 列平台/端点 | read | <code>social:read</code> | <code>{platform?}</code> | <code>{platforms[], endpoints[]}</code> | | <code>social.call</code> | 调外部端点 | read / write* | <code>social:read</code> / <code>social:write</code> | <code>{platform, endpoint, params?, body?}</code> | 统一信封 | | <code>social.hot</code> / <code>social.search</code> / <code>social.text</code> | 归一化读 | read | <code>social:read</code> | <code>{platform, q?}</code> | 统一 items | | <code>data.fetch</code> | 取库内行情/广度/资金 | read | <code>data:read</code> | <code>{kind, asOf?, symbol?}</code> | 结果 + gaps | | <code>context.read</code> | 读当前环境/画像/账本 | read | <code>data:read</code> | <code>{asOf?}</code> | 现状摘要 | | <code>decision.propose</code> | 提一条决策 | write | <code>decision:write</code> | Decision（无 id/verdict） | 完整 Decision | | <code>decision.settle</code> | 结算一条决策 | write | <code>decision:write</code> | <code>{id, verdict, evidence}</code> | 已结算 Decision | | <code>decision.list</code> | 查决策/待结算 | read | <code>decision:read</code> | <code>{status?, target?, since?}</code> | Decision[] | | <code>task.spawn</code> | 起一个任务 | write | <code>task:write</code> | Task（无 id/status） | 完整 Task | | <code>task.get</code> | 查任务状态 | read | <code>task:read</code> | <code>{id}</code> | Task | | <code>notify.send</code> | 推通知（出口） | write | <code>notify:write</code> | <code>{channel, text}</code> | 发送回执 |</p>
+<p>\* <code>social.call</code> 写端点（点赞/评论）在 MVP 不开放，open 之日必须 <code>social:write</code> + 审批 + 审计。</p>
+<h2>6. REST <code>/v1</code> 路由表（给人 / UI / 运维）</h2>
+<p>| 方法 | 路径 | 说明 | 鉴权 | | --- | --- | --- | --- | | GET | <code>/v1/health</code> | 健康、版本、缺口数 | 无 | | GET | <code>/v1/context</code> | 当前环境摘要（市场画像/画像库/账本） | Bearer | | GET | <code>/v1/data/{kind}</code> | 行情/广度/资金/估值等 | Bearer | | GET | <code>/v1/decisions</code> | 列决策（<code>?status=&amp;target=&amp;since=</code>） | Bearer | | POST | <code>/v1/decisions</code> | 提决策（幂等：<code>Idempotency-Key</code>） | Bearer + <code>decision:write</code> | | POST | <code>/v1/decisions/{id}/settle</code> | 结算 | Bearer + <code>decision:write</code> | | GET | <code>/v1/tasks</code> | 列任务 | Bearer | | POST | <code>/v1/tasks</code> | 建任务 | Bearer + <code>task:write</code> | | GET | <code>/v1/tasks/{id}</code> | 任务详情 | Bearer | | POST | <code>/v1/notify</code> | 发通知 | Bearer + <code>notify:write</code> | | GET | <code>/v1/events</code> | 审计事件（只读） | Bearer + <code>audit:read</code> |</p>
+<p>约定：</p>
+<ul>
+<li>所有写接口带 <code>Idempotency-Key</code>，重复 key 返回首次结果。</li>
+<li>统一响应 <code>{ok, data, error:{code, layer, retryable, message}}</code>；HTTP 状态码只表达传输层，业务错误看 <code>error.layer</code>。</li>
+<li>版本号在路径里；新增字段不算破坏，删字段必须 <code>/v2</code>。</li>
+</ul>
+<h2>7. 鉴权与密钥</h2>
+<p>| 场景 | 方式 | | --- | --- | | 人到 UI | 登录 cookie/JWT（DSH 现有会话） | | 服务到服务 | mTLS 或 static Bearer（短 TTL） | | agent → MCP | 本地 stdio 或 streamable HTTP + Bearer（profile 级配置） | | 外部平台 | <code>.social/social.yaml</code> 的 cookie/token/secret；vault 存 API token |</p>
+<p>规则：token 不进日志、不进 prompt；泄露即吊销；所有写操作留审计；外部凭据按最小 scope 签发（GitHub fine-grained 只读 repo）。</p>
+<h2>8. 幂等、审计、失败</h2>
+<ul>
+<li><strong>幂等</strong>：写接口以 <code>Idempotency-Key</code> 去重；引擎层已有 <code>Idempotency-Key</code>/rate/cooldown/retry 结构可复用。</li>
+<li><strong>审计</strong>：每次 agent 动作写一条 Event（<code>decision.proposed</code> / <code>decision.settled</code> / <code>task.*</code> / <code>push.sent</code>），只追加。</li>
+<li><strong>失败</strong>：错误带 <code>layer</code> 与 <code>retryable</code>；<code>budget</code> 与 <code>block</code> 不可重试，<code>upstream</code> 可退避重试，<code>policy</code> 必须停手交给人。</li>
+<li><strong>缺口</strong>：取不到的写入 <code>gaps[]</code>，任何交付带缺口数。</li>
+</ul>
+<h2>9. 从现状怎么过渡（不推翻重来）</h2>
+<ul>
+<li><strong>阶段 0（现在）</strong>：<code>dsh-social</code> engine + 12 client 已跑；凭证在 <code>social.yaml</code>；对外是本地 MCP。保留。</li>
+<li><strong>阶段 1（下一步，1-2 天）</strong>：加 REST <code>/v1</code>（先 decisions/tasks/health），把 <code>data/social/profiles.json</code>、<code>reports/</code>、<code>.sdd/claims.jsonl</code> 接成只读数据源；MCP 加 <code>decision.propose/settle</code>，工具 schema 与 REST 共用一份 JSON。</li>
+<li><strong>已实现（2026-12-18）</strong>：<code>tools/backend/</code>（<code>store.mjs</code> / <code>service.mjs</code> / <code>mcp.mjs</code> / <code>selftest.mjs</code>，14/14 通过；REST 127.0.0.1:4782；DSH profile 已加 <code>backend-mcp</code>，需重启载入）。</li>
+<li><strong>阶段 2</strong>：账本落 PG（<code>judge.claim</code> / <code>judge.verdict</code>），决策面跑起来（谁提、何时到期、结算）。</li>
+<li><strong>已实现（2026-12-18）</strong>：<code>tools/backend/sync-pg.mjs</code>（JSONL→PG 单向同步，确定性 uuid v5；<code>--dry</code> / <code>--verify</code> 回滚演练 / 真同步）；<code>tools/backend/runner.mjs</code>（queued 任务执行器，handler: report/push；无 handler 记 failed 不假装）。到期自动 void 已有；自动 hit/miss 判定器未做；社交工具仍在 social MCP。</li>
+<li><strong>阶段 3</strong>：多 agent 跨进程再上 A2A；模型网关用 OpenAI 兼容接口接 provider。</li>
+</ul>
+<h2>10. 不做什么</h2>
+<ul>
+<li>不把 OpenAI 契约当后端内部协议（它只给模型网关）。</li>
+<li>不一开始上 ACP/A2A（没有独立 agent 就没有意义）。</li>
+<li>不让 agent 直连数据库或平台接口——只走 MCP 工具。</li>
+<li>不在 MVP 开放写平台动作（点赞/评论/发布），等审计和审批齐了再说。</li>
+<li>不把 <code>social_call</code> 的外部私有 API 当公开契约暴露给第三方。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

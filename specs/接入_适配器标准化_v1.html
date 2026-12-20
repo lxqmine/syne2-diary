@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>接入适配器标准化 v1</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>接入适配器标准化 v1</h1>
+<p class="meta">接入_适配器标准化_v1.md　567 汉字</p>
+<h1>接入适配器标准化 v1</h1>
+<p>目标：把"每个 App 怎么接"从散在脚本里的约定，收敛成三样东西——<strong>manifest</strong>（这个 App 能读什么、能做什么）、<strong>EventEnvelope</strong>（统一事件形状）、<strong>Action</strong>（统一动作描述）。换 App 只写适配器，不动 engine / 归档 / 上层。</p>
+<h2>1. 目录</h2>
+<pre><code>
+tools/social/adapters/&lt;id&gt;/manifest.json   适配器自述
+tools/social/adapters/&lt;id&gt;/normalize.mjs   该 App 原始 JSON → EventEnvelope[]
+tools/social/envelope.mjs                  EventEnvelope 定义与校验
+tools/social/ingest.mjs                    注册表 + 落库（.social/events.jsonl）
+.social/follows.yaml                       跟踪名单，每个平台带 adapter 字段
+</code></pre>
+<h2>2. manifest 字段</h2>
+<p>| 字段 | 含义 | |---|---| | schema / id / label | 版本、适配器 id（=目录名）、显示名 | | transport | api / rss / browser / article / doc / api+browser（多手段并存） | | credentials | 凭据在哪儿（只写位置，不写值） | | capabilities | events / content / audio / report / market-data | | eventTypes | 该适配器会产出的统一事件类型 | | actions | 每个 Action：id / params / danger(low\|mid\|high) / scope(read\|write) / dryRun | | endpoints | 用到的外部入口（供漂移检测） | | rateLimit | 限流/风控备注 | | capture | 具体抓取脚本 | | archive | 归档根目录 | | normalizer | 归一化函数文件名（可选） |</p>
+<h2>3. EventEnvelope（v1）</h2>
+<pre><code>
+{
+  "v": 1,
+  "source": "douyin",
+  "channel": "user",
+  "actor": { "id": null, "name": "擒牛正哥", "kind": "account" },
+  "id": "7718316530082090075",
+  "type": "content.published",
+  "occurredAt": "2026-12-19T...",
+  "ingestedAt": "2026-12-19T...",
+  "refs": { "url": "https://www.douyin.com/video/7718316530082090075" },
+  "payload": { "desc": "...", "dur": 0, "like": 709, "cmt": 71, "share": 31 },
+  "evidence": { "method": "browser", "confidence": 0.9 },
+  "raw_hash": null
+}
+</code></pre>
+<ul>
+<li>去重键固定为 <code>source + ":" + id</code>；<code>id</code> 是平台内唯一 id（aweme_id / bvid / mid / biz / tab 日期）。</li>
+<li><code>type</code> 枚举：content.published / content.updated / content.deleted / comment.created / quote.weekly / doc.updated / report.ready。</li>
+<li><code>evidence.method</code>：api / browser / rss / article / manual；confidence 是抓取可靠性，不是观点可信度。</li>
+</ul>
+<h2>4. 命令</h2>
+<pre><code>
+node tools/social/ingest.mjs list          # 看接了哪些 App、各有啥能力/动作
+node tools/social/ingest.mjs check         # 校验全部 manifest 与 normalizer
+node tools/social/ingest.mjs emit --source douyin --file .tmp/dy-1219-qn.json --actor 擒牛正哥
+node --test tools/social/test/adapters.test.mjs
+</code></pre>
+<h2>5. 新接一个 App 的步骤</h2>
+<p>1. <code>tools/social/adapters/&lt;id&gt;/manifest.json</code>：写清 transport / credentials 位置 / actions / endpoints / rateLimit / archive。 2. 写抓取脚本（REST client 或浏览器 CDP），输出原始 JSON。 3. 有必要就写 <code>normalize.mjs</code>，把原始数组转 EventEnvelope[]。 4. <code>ingest.mjs check</code> 过；<code>emit</code> 一条真数据试跑。 5. <code>follows.yaml</code> 对应平台加 <code>adapter: &lt;id&gt;</code>，跟踪对象加到 <code>watch</code>。 6. 写进漂移检查：endpoint 变了、字段变了，<code>evidence.method</code> 或抓取脚本先报错，而不是静默空数据。</p>
+<h2>6. 为什么不依赖各家的内部架构</h2>
+<p>各家只暴露前端/公开接口，内部服务怎么拆、风控怎么算不对外说（通常也就几个人知道）。适配层只能依赖<strong>可观察的外部行为</strong>：DOM、公开 JSON、RSS、文章页。可观察的东西会漂（站点改版、UA 识别、限流），所以 drift 检查要落在 endpoints 与 manifest，而不在内部假设上。</p>
+<h2>7. 巡检时间（2026-12-19 起）</h2>
+<ul>
+<li>03:00 每天：<code>社交平台输入巡检</code> —— B 站、微博（RSSHub）、抖音六号、公众号（we-mp-rss 列表）；每步跑完 <code>ingest.mjs emit</code>。</li>
+<li>03:00 每周六：<code>企业微信文档「资本市场趋势分析表」导出</code> —— <code>wxdoc.mjs</code> → <code>wxdoc_report.mjs</code> → <code>ingest.mjs emit --source wxdoc</code> → <code>sync-hub</code>。按当前日期（周六）算，每周一次。</li>
+<li>原 03:10 RSS 刷新任务已暂停（并入 03:00 巡检）；原 03:20 企微导出任务改为每周六 03:00。</li>
+</ul>
+<h2>8. arXiv / 论文跟踪（2026-12-19 起）</h2>
+<ul>
+<li>adapter <code>arxiv</code>：transport=api（<code>export.arxiv.org/api/query</code>，Atom），无凭据；新事件类型 <code>paper.published</code>。</li>
+<li>主题在 <code>.social/follows.yaml</code> 的 <code>arxiv.watch</code>：AI Infra=<code>cs.DC</code>、Agent=<code>cs.AI</code>、Web Science=<code>cs.SI</code>，每类按 <code>keywords</code> 过滤。</li>
+<li>抓取：<code>tools/social/capture/arxiv.mjs</code>（<code>--days 7 --limit 8 --topic "AI Infra"</code>）→ 归档 <code>knowledge/社交平台输入/arxiv/&lt;主题&gt;/&lt;YYYY-MM&gt;/daily-NNN-YYYY-MM-DD-&lt;id&gt;.原文.md</code>，写主题 INDEX 与总 INDEX，再 <code>ingest.mjs emit --source arxiv</code>。</li>
+<li>定时：每天 03:05 <code>arXiv 论文每日跟踪</code>（schedule-8da08005-02cc-41d5-9b04-f9ac441acfc2）；新增 &gt; 0 才 <code>sync-hub</code>。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

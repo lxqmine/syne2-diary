@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设计：社交中间件（含方案评估）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>设计：社交中间件（含方案评估）</h1>
+<p class="meta">DESIGN_社交中间件_v1.md　2,549 汉字</p>
+<h1>设计：社交中间件（含方案评估）</h1>
+<blockquote><strong>SUPERSEDED（2026-11-30）</strong>：本文已被 <code>DESIGN_社交中间件_v3.md</code> 取代，仅作历史留档。里面的 token 位置、模块目录、能力来源都以 v3 为准——不要按本文实现。</blockquote>
+<p>对应需求：<code>REQ_社交中间件_v1.md</code>。本文先给设计，再评估，最后自打三个弱点。 约束：不推倒现有代码（<code>plugins/dsh-social</code> 的九个平台适配已经在跑），目标是<strong>在它外面长出对称的两层与一个协议面</strong>。</p>
+<p>---</p>
+<h2>一、补充需求：微信 clawbot 的位置</h2>
+<p>用户新增：抖音、微信 clawbot 等也是潜在连接目标。它们与其他平台不同——<strong>clawbot 是双工的</strong>：既能收到用户发来的消息（入），也能主动发消息（出）。所以它同时是：</p>
+<ul>
+<li>一个<strong>输出适配器</strong>（<code>platform: wechat</code>，动作 <code>send</code>）；</li>
+<li>一个<strong>输入源</strong>（消息进来后要能转成事件，推给本地 agent）。</li>
+</ul>
+<p>这正是 FR-6 说的"将来会有上行"的第一个真实场景。设计上把它当<strong>两条独立通道</strong>，不合并：</p>
+<ul>
+<li>出：<code>engine.call('wechat','send',{to,text})</code>，<code>side_effect: write</code>，本期默认关闭、留开关。</li>
+<li>入：<code>wechat</code> 适配器内部轮询 → 产生事件 → 进事件总线（<code>/x/v1/events</code>）。<strong>入不经过引擎的 call 路径</strong>，因为它不是"被调用"，是"主动到货"。</li>
+</ul>
+<p>同理，抖音既是"取内容"（读），将来也是"发内容"（写）。</p>
+<p>---</p>
+<h2>二、模块与目录</h2>
+<pre><code>
+plugins/dsh-social/            ← 现在这份，继续用
+  index.js                     宿主半：注册工具 + 路由（薄）
+  lib/
+    engine.mjs                 ③ 转换主体：唯一入口
+    registry.mjs               【新】注册表：扫 clients/ → 校验 → 索引
+    loader.mjs                 已在：扫目录
+    limiter.mjs                【新】分桶限流 + 租约 + 熔断
+    errors.mjs                 【新】五层错误 + 重试判定
+    events.mjs                 【新】事件总线（SSE 用，带 Last-Event-ID）
+    http-face.mjs              【新】② 输入协议：/x/v1/*，token 校验
+    adapters/                  【新】① 输入适配器
+      dsh-tools.mjs            （把 registry 翻成 ctx.tools）
+      cli.mjs
+      mcp.mjs                  （占位）
+      acp.mjs                  （占位）
+  clients/&lt;平台&gt;/              ⑤ 输出适配器（九家 + wechat）
+    platform.json              ④+五：鉴权方式、动作、副作用
+    src/index.mjs
+standalone/serve.mjs           【新】不依赖 DSH 的入口，同源 engine
+tools/social/cli.mjs           【新】CLI 只调 engine（替代 probe.mjs）
+</code></pre>
+<p><strong>分层纪律</strong>：<code>index.js</code> 只做"接线"（注册、路由转发），不许有业务判断；<code>engine.mjs</code> 是唯一知道"怎么调一个平台"的地方；<code>clients/</code> 是唯一知道"这个平台怎么说话"的地方。</p>
+<p>---</p>
+<h2>三、五个组件的接口</h2>
+<pre><code>
+// ① 输入适配器：把任意 agent 的形状翻成 CallRequest
+type Adapter = {
+  kind: 'dsh' | 'cli' | 'mcp' | 'acp' | 'rest';
+  describe(): Capabilities;                      // 从 registry 生成，不手写
+  call(req: CallRequest): Promise&lt;CallResult&gt;;
+  close?(): Promise&lt;void&gt;;
+};
+
+// ② 输入协议（HTTP 面）
+type CallRequest  = { platform: string; action: string;
+                      params?: Record&lt;string, unknown&gt;;
+                      idempotency_key?: string; debug?: boolean };
+type CallResult   = { ok: boolean; platform: string; action: string;
+                      data?: unknown; empty?: boolean;
+                      error?: { layer: Layer; message: string;
+                                retriable: boolean; hint?: string };
+                      took_ms: number; cached?: boolean };
+type Layer = 'auth' | 'input' | 'runtime' | 'upstream' | 'budget';
+
+// ③ 转换主体
+engine.call(req, { signal, debug }): Promise&lt;CallResult&gt;
+engine.registry: Registry
+engine.events: EventBus
+
+// ④ 输出协议 + ⑤ 输出适配器（一个平台一份）
+type PlatformClient = {
+  key: string; label: string; version: string;
+  auth: 'none' | 'cookie' | 'signature' | 'browser' | 'token';
+  needs: string[];
+  actions: ActionSpec[];              // name/params/returns/side_effect/rate
+  health?: string;                    // 探活动作名
+  call(action: string, params: any, ctx: AdapterCtx): Promise&lt;unknown&gt;;
+};
+</code></pre>
+<p><code>AdapterCtx</code> 提供：<code>http</code>（带 UA/Referer/Cookie 的 fetch）、<code>browser</code>（CDP 单例租约）、<code>token</code>（该平台自己的凭据，如 westock）、<code>limiter</code>、<code>log</code>。<strong>平台适配拿到的是一个受限的能力包，不是整个进程</strong>——这也是它能离线测试的原因。</p>
+<p>---</p>
+<h2>四、两条数据流</h2>
+<p><strong>读路径（本期主路径）</strong>： <code>agent → ①adapter → ②http-face(token) → ③registry 校验(平台/动作/副作用) → limiter 取桶 → ⑤client.call → 结果整形(empty/ok/error) → ②回包</code></p>
+<p><strong>入站事件路径（clawbot / 将来的推送）</strong>： <code>⑤client 轮询 → events.publish({direction:'in', ...}) → ②/x/v1/events (SSE, Last-Event-ID) → ①adapter 喂给本地 agent</code></p>
+<p>两条路径共用 registry 与 limiter，但<strong>不共用队列</strong>：入站是长跑，读是短请求，混在一起会互相拖死。</p>
+<p>---</p>
+<h2>五、SOLID 怎么落在这张图上</h2>
+<p>| 原则 | 落在哪 | 具体做法 | | --- | --- | --- | | S 单一职责 | 五个组件 | 适配器只翻译；协议只搬运；主体只分派；平台客户端只懂本平台 | | O 开闭 | 加平台/加 agent | 加目录即加平台（registry 扫）；加文件即加 agent（adapters/），主体零改动 | | L 里氏替换 | 适配器 | 任一个 adapter 换掉，engine 与协议层不受影响；测试用 <code>fakeAdapter</code> 替换真 DSH | | I 接口隔离 | <code>AdapterCtx</code> | 平台只拿到 http/browser/token/limiter/log，拿不到 fs、spawn、会话 | | D 依赖倒置 | engine 依赖接口 | engine 只依赖 <code>PlatformClient</code> 形状，不 import 任何具体平台模块 |</p>
+<p>补充两条（比 SOLID 更要紧）：</p>
+<ul>
+<li><strong>纯度</strong>：<code>registry</code> 与 <code>errors</code> 是纯函数模块（输入→输出，无 I/O），所以能单测到 100%。</li>
+<li><strong>可逆</strong>：一切外部写入（token 文件、cookies、事件游标）都要能靠"删文件"回滚。</li>
+</ul>
+<p>---</p>
+<h2>六、配置：常量 / 配置 / 密钥三分</h2>
+<p>| 类别 | 例子 | 放哪 | 谁能改 | | --- | --- | --- | --- | | 常量 | 默认超时 20s、队列上限 64、错误五值、SSE 心跳 15s | 代码（<code>lib/const.mjs</code>） | 只能改代码 | | 配置 | 开哪些平台、每平台限流、缓存 TTL、日志级别 | <code>profile</code> / <code>bundle</code> / <code>patch</code> 三层 | 运维改 patch | | 密钥 | <code>api-token</code>、各平台 cookie、westock token | <code>.social/</code> 下独立文件，0600 | 用户给 |</p>
+<p>三层配置的规矩（复用 <code>诊断_副本与覆盖_v1.md</code>）：</p>
+<ul>
+<li>按 <strong>key upsert</strong>，不 append（<code>- insert:</code> 重放两次会插两条，这是 DSH 的坑，不复用）；</li>
+<li><strong>最后写者可见</strong>，且冲突要报告；</li>
+<li><code>patch</code> 的每一项都能被单独删掉回滚。</li>
+</ul>
+<p>环境变量只做"覆盖入口"，不做"承载配置"：<code>SOCIAL_PORT</code>、<code>SOCIAL_ROOT</code>、<code>SOCIAL_PLATFORMS</code>（逗号分隔白名单）、<code>SOCIAL_LOG_LEVEL</code>。<strong>变量一律有默认值</strong>，缺省也能跑。</p>
+<p>---</p>
+<h2>七、错误模型与重试</h2>
+<p>| layer | 触发 | 重试 | 上层该做什么 | | --- | --- | --- | --- | | <code>auth</code> | 401/403/412/432、cookie 过期 | 否 | 找我要 token/cookie | | <code>input</code> | 参数错、平台未注册、动作不存在 | 否 | 改参数 | | <code>runtime</code> | 本进程 bug、队列满、超时 | 视情况 | 报错给人看 | | <code>upstream</code> | 平台 5xx、返回结构漂移 | 是（≤2，指数退避） | 可重试 | | <code>budget</code> | 429、本地限流命中 | 是（等窗口） | 等 |</p>
+<p><strong>铁律</strong>：<code>ok:true</code> 必须意味着"平台正常回了且解析成功"。空数组是 <code>ok:true, empty:true</code>；<strong>解析失败绝不许降级成空数组</strong>——这一条对应我踩过的"把没抓到写成无新增"。</p>
+<p>---</p>
+<h2>八、并发、限流、熔断</h2>
+<ul>
+<li><strong>桶</strong>：<code>{platform}:{action-class}</code>，读桶与写桶分离，写桶默认 0（本期关闭）。</li>
+<li><strong>租约</strong>：浏览器型平台全局一个实例，同一时刻只发一个请求，排队等。</li>
+<li><strong>熔断</strong>：连续 3 次 <code>upstream</code> 失败 → 该平台冷却 5 分钟，期间直接回 <code>upstream</code> + <code>hint: 冷却中</code>。</li>
+<li><strong>超时</strong>：单请求 20s（浏览器型 45s），全局队列满直接 <code>runtime</code>。</li>
+</ul>
+<p>---</p>
+<h2>九、三个备选方案与评估</h2>
+<p><strong>A. 单进程单体（现状继续长）</strong>：一个进程、一份配置、一个 HTTP 面。</p>
+<ul>
+<li>优点：最快落地；调试简单。</li>
+<li>缺点：嵌不进别处；DSH 一升级就碎；无法被别的语言调用。</li>
+<li>结论：<strong>只适合内部用</strong>，不满足 FR-9。</li>
+</ul>
+<p><strong>B. 插件 + standalone 双形态，共用 engine（本方案）</strong>：</p>
+<ul>
+<li>优点：一份逻辑两个壳；DSH 里零成本；脱壳后能被任何 agent 用；测试在 standalone 上跑，不依赖宿主。</li>
+<li>缺点：两层接线容易重复（<code>index.js</code> 与 <code>serve.mjs</code> 都要接路由）→ 用 <code>http-face.mjs</code> 共用，只允许有一处路由表。</li>
+<li>结论：<strong>选它</strong>。</li>
+</ul>
+<p><strong>C. 微服务（每平台一个进程）</strong>：</p>
+<ul>
+<li>优点：隔离最好，一个平台崩不影响别人。</li>
+<li>缺点：九个进程、九份 token、九处日志；对一个自用工具是过度设计。</li>
+<li>结论：<strong>不选，但保留升级路径</strong>——standalone 已经是单进程，将来把 <code>clients/</code> 拆成 sidecar 不改协议。</li>
+</ul>
+<p>---</p>
+<h2>十、我这套设计的三个弱点（先说，省得你指出来）</h2>
+<p>1. <strong>双形态=两份接线风险</strong>。<code>index.js</code> 与 <code>serve.mjs</code> 都要注册路由，一旦有人图快在 <code>index.js</code> 里加了一条只有插件能用的逻辑，两形态就开始分叉。缓解：路由表只有 <code>http-face.mjs</code> 一份，<code>index.js</code> 只调 <code>mount(server, engine)</code>；加一条契约测试比对两条路径的响应。 2. <strong>注册表是"活的"，也是"可伪造的"</strong>。任何人往 <code>clients/</code> 扔一个目录就注册成功，等于开了个后门。缓解：注册要过 <code>platform.schema.json</code> 校验，且启动时打印注册清单并要求白名单（<code>SOCIAL_PLATFORMS</code>）匹配，不匹配只 warn 不加载。 3. <strong>全双工是纸上承诺</strong>。SSE 只能做到"服务器往下推"，真正的双向得 WS，而 WS 在我这套设计里只占了半行字。缓解：本期不承诺双工，只在事件里留 <code>direction</code> 字段；写动作与 WS 一起放到 P2，做的时候按"通道"而不是"动作"设计。</p>
+<p>另外一处<strong>我认为会挨骂的取舍</strong>：平台适配里保留了 <code>browser</code>（CDP）这一档。它是最脆的一环（端口、租约、headless 检测），但没有它，抖音与小红书基本废掉。我的判断是<strong>留着，但标记为"脏路径"</strong>：默认不走，只有 <code>auth:'browser'</code> 的平台上才走，且失败必须报 <code>browser: 实例不可用</code>，不许静默降级成空。</p>
+<p>---</p>
+<h2>十一、分期</h2>
+<p><strong>P0（本期，约一天）</strong>：<code>registry</code> + <code>errors</code> + <code>http-face</code>（health/capabilities/call/openapi）+ token；CLI 收编到 <code>engine.call</code>；验收＝需求第七节第 1–5 条。 <strong>P1（下一天）</strong>：<code>standalone/serve.mjs</code> + <code>limiter</code>（分桶+熔断）+ <code>events</code>（SSE 只读事件）；验收第 6 条。 <strong>P2（视需要）</strong>：<code>adapters/mini</code>（ACP）+ wechat 出站通道 + 写动作开关 + WS 评估。</p>
+<p>---</p>
+<h2>十二、测试策略</h2>
+<p>1. <strong>纯函数测试</strong>：<code>registry</code>（校验/索引）、<code>errors</code>（分层/重试）、<code>limiter</code>（桶/熔断）——不碰网络。 2. <strong>契约测试</strong>：同一请求，<code>index.js</code> 路径与 <code>serve.mjs</code> 路径响应必须相等。 3. <strong>录制回放</strong>：每个平台存一份真实回包（脱敏）到 <code>clients/&lt;平台&gt;/fixtures/</code>，断网跑。 4. <strong>故障注入</strong>：412/空体/字段缺失/超时，四种各一条断言，全部要求"不静默"。 5. <strong>端到端</strong>：<code>agents/mini</code> 调 <code>social_weibo_hot</code> 回答一句话。</p>
+<p>---</p>
+<h2>十三、迁移（不推倒）</h2>
+<p>1. 现有 <code>platforms.mjs</code> 里的九个平台函数，逐个搬进 <code>clients/&lt;平台&gt;/src/index.mjs</code>（已有九个目录，多数只是把函数挪位）。 2. <code>probe.mjs</code> / <code>digest.mjs</code> 里的抓取逻辑，改成调 <code>engine.call</code>；删掉重复实现。 3. <code>index.js</code> 的八条 <code>/social/api/*</code> 保留一个过渡期，标 <code>deprecated</code>，指向新的 <code>/x/v1/call</code>；两周后删。 4. 每一步都可单独上线；任一步失败，回滚＝<code>git checkout</code> 对应文件。</p>
+<p>---</p>
+<h2>十四、维护者面（新增）</h2>
+<h3>14.1 三类信息，三个出口</h3>
+<p>| 类别 | 存哪 | 谁读 | 出口 | | --- | --- | --- | --- | | 状态快照 | 运行时内存 + <code>clients/*/platform.json</code> | 维护者、外部 agent | <code>GET /x/v1/capabilities</code>、<code>GET /x/v1/maintain</code> | | 调用记录 | <code>.social/calls.jsonl</code>（追加、单行、无参数） | 机器、追溯 | <code>maintain</code> CLI、<code>GET /x/v1/maintain?days=7</code> | | 判断建议 | 由记录<strong>算</strong>出来，不落盘 | 维护者 | 同上，简报正文 |</p>
+<p><strong>建议不落盘</strong>是刻意的：建议是记录的投影，落盘就多了一个副本，而副本就会过期（这条正是 <code>诊断_副本与覆盖_v1.md</code> 的规矩）。</p>
+<h3>14.2 调用记录 schema（一行一条）</h3>
+<pre><code>
+{"ts":"2026-11-30T12:34:56.789Z","platform":"weibo","action":"hot",
+ "ok":true,"empty":false,"layer":null,"retry":0,"ms":412,"cached":false}
+</code></pre>
+<p>硬规矩四条：<strong>不含 params、不含返回内容、不含任何 token/cookie 片段、时间戳用 UTC ISO</strong>。 写入门槛：只读动作全记；<code>debug=1</code> 的请求标注 <code>debug:true</code>（便于排除调试噪声）。写入器要在 P0 就接上，否则"以后再加"等于永远不加。</p>
+<h3>14.3 简报的结构（五段，固定顺序）</h3>
+<p>1. <strong>一句话</strong>：今天正常 / 有几个平台在变坏。 2. <strong>注册清单</strong>：平台 × 动作数 × 鉴权档位 × <code>health</code> 最后一次成功时间。 3. <strong>错误分布</strong>：近 N 天按 <code>layer</code> 计数，附"占比变化"（与上一个同期比）。 4. <strong>慢的</strong>：p50/p95 最差三个平台。 5. <strong>建议</strong>：≤5 条，每条必须带依据（平台、数字、时间窗），否则不许出现。</p>
+<h3>14.4 CLI</h3>
+<pre><code>
+node tools/social/maintain.mjs            # 人读：五段简报
+node tools/social/maintain.mjs --json     # 机读：{snapshot, errors, slow, advice}
+node tools/social/maintain.mjs --days 7   # 时间窗，默认 7
+</code></pre>
+<p><strong>断网也能跑</strong>——它只读 <code>clients/</code> 与 <code>.social/</code>，不抓网络。这是"维护者不在工位也能知道状况"的前提。</p>
+<h3>14.5 对分期的影响</h3>
+<p>P0 增加一项：<code>lib/telemetry.mjs</code>（append 一行）＋ <code>index.js</code> 在 engine 返回处调用它。<strong>P0 不接，后面所有"趋势"都不可能存在</strong>，因为趋势只能从第一天开始记。</p>
+<h3>14.6 自打的第四个弱点</h3>
+<p>这条设计里最容易烂的是<strong>建议段</strong>。它要求"判断"，而判断最容易写成没有落点的话（我以前的日报就是这样：数据很足，读完不知道做什么）。缓解办法是硬约束：<strong>每条建议的模板是"平台 + 数字 + 时间窗 + 一个动作"</strong>，缺任一项就删掉这条，宁缺勿滥。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IH 论纲 v1</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>IH 论纲 v1</h1>
+<p class="meta">IH_论纲_v1.md　1,720 汉字</p>
+<h1>IH 论纲 v1</h1>
+<blockquote>目的：把 IH 从「操作手册」提成「能像组织闭合论文那样被追问的概念分析」——词有谱系，论题分层，判据可验，反例先摆上。</blockquote>
+<blockquote>状态：v1（2026-12-20）。基本点来自 <code>knowledge/00-框架/01-IH统一框架.md</code> 与 <code>settled/week/IH.docx</code>（3335 字）；谱系与对照是整理，不是原文。</blockquote>
+<h2>0. 一句话</h2>
+<p>IH 讨论的不是「我是谁」，是一个截面在关系里被读出、又能在秒级收回到自己的生成处——自持发生在来回里，不在任一端。</p>
+<h2>1. 问题</h2>
+<ul>
+<li>为什么有的人被关系读了一辈子、读成了那个样子，还回不来？</li>
+<li>为什么有的人只肯待在自己的环里，别人读不到他，他也读不到别人？</li>
+<li>为什么两边都懂的人，仍然会在一次盘口或一句话里失手？</li>
+<li>能不能给「自持」一个不靠面子的判据？</li>
+</ul>
+<h2>2. 论题，分三层说</h2>
+<p><strong>描述层（在发生什么）</strong>：自我不是点，是两个截面之间的摆动；平衡不是静态相等，是一秒内的下潜（读 Hom）与回撤（回 Intrinsic 校验）。</p>
+<p><strong>规范层（该怎么判）</strong>：I 主 H 用。生成权在 Intrinsic，显形权、定价权在 Hom——但定价权可以收回来自己用。</p>
+<p><strong>实现层（能不能建）</strong>：能建到「闭合的工程近似」——判据、账本、刹车由系统自己生成并维持；做不到的部分（身体、关系、市场、算力）标出来，不冒充内生。</p>
+<h2>3. 词的谱系与借用（先拆撞词）</h2>
+<p>| 词 | 数学/哲学本义 | IH 里的用法 | 借了什么、丢了什么 | |---|---|---|---| | Hom | 范畴论 Hom(A,B)：A 到 B 的全体态射 | 从外面读出的那个 x——关系对它的投影 | 借「关系定义、可多值、可二阶」，丢「态射复合与范畴公理」；不能直接拿范畴论定理套 | | Intrinsic | 内在性质：不依赖关系仍成立的性质 | 自己的环、厚度、生成能力 | 借「不靠赋值就存在」，但 IH 说它「无赋值不在场」——这是一个额外主张，待定 | | Hom of Hom | 二阶：对读法的再读 | 投影的投影——别人怎么读你，可以再被读一次 | 待确认（YG 说过理解不到位，此处置为开放问题，不当代他立论） | | 截面 | 切一刀的投影 | 一次采样拿到的形状，可携带 | 数学里的截面是函子/截面；这里更接近「采样面」 | | 两本账 | — | 自账（我给自己记）与场账（场给别人记） | 不是会计隐喻，是双记录：同一动作两处落账 |</p>
+<p><strong>要澄清的第一刀</strong>：IH 的 Hom 不是范畴论的 Hom(A,B)。若混用，会得到一个假的「因此有伴随/普遍性质」的推论。</p>
+<h2>4. 判别性命题（跟别的讲法不同在哪）</h2>
+<p>1. <strong>平衡是时间过程，不是等式</strong>。判据不是「I 与 H 相等」，是「回来的速度」。 2. <strong>I 主 H 用</strong>。不是五五平衡，生成权、显形权、定价权三分。 3. <strong>三个失败形态</strong>：只探不收；只收不探；探了收不回（自引）。 4. <strong>判据三条</strong>（不可动）：不伪造结果；状态变更有迹；对外动作有确认边界。 5. <strong>三态判决</strong>：做（结构成立）/缓（冻结判据）/不做（作废）；判官先被测。 6. <strong>结构层可合法用到极致，事实层一笔不碰</strong>。</p>
+<h2>5. 跟组织闭合（论文）的对照</h2>
+<p>| | 组织闭合（Rubin–Roli–Stano–Damiano） | IH | |---|---|---| | 对象 | 生命系统/自主系统 | 一个截面在关系与生成之间的自持 | | 论题类型 | 本体论/生物论；概念分析 | 认识论/实践论；操作手册 + 概念 | | 「非算法」 | 强主张：不可图灵计算、不可形式公理化、经典计算解释不了 | 不声称不可计算；只说秒级下潜-回撤不可外包 | | 约束来源 | 动力因循环组织，内部生产维持自身存在的条件 | 判据/账/刹车由系统自己长出来；身体、关系、市场仍是外部 | | LLM | 计算为媒介的他律系统 | 一个可被读的 Hom；也可以是回灌的执行层 |</p>
+<p><strong>同</strong>：都反对把系统穷尽成状态决定的句法程序；都反对纯外部赋值。 <strong>不同</strong>：IH 不承诺「世界如此」，只给一套认识与记账的摆法；它的闭合只能是相对闭合。</p>
+<h2>6. 怎样算「澄清了」（可检主张）</h2>
+<ul>
+<li>回来的速度：从读到收，能否在秒级、能否复算。</li>
+<li>判据来源：每条判据记「谁提出、依据哪笔账、何时冻结、被哪次反例改过」。</li>
+<li>失败形态可识别：只探不收/只收不探/自引，各能被发现并写下来。</li>
+<li>冻结判据：到期清理，不赎回。</li>
+<li>代价记账：谁付钱、谁承担。</li>
+<li>三条判据：结果不伪造、状态留痕、对外有确认边界。</li>
+</ul>
+<h2>7. 可能的反驳与回应</h2>
+<ul>
+<li><strong>反驳一：这不就是情商/分寸/自省？</strong> 回应：这些词把判据藏在品格里；IH 要求把判据写出来、留痕、可被反例打。</li>
+<li><strong>反驳二：秒级回来是玄学，怎么测？</strong> 回应：测的是记录：一次下潜在账上从哪条 Hom 起、到哪条判据落、隔了多少秒、回到哪条截面。</li>
+<li><strong>反驳三：这不过是自我感动（自引）？</strong> 回应：自引是失败形态之一，有自嘲刹车与回灌记录；不能自证。</li>
+<li><strong>反驳四：拿人文学当数学用？</strong> 回应：Hom 的借用已单独声明；不套范畴论定理。</li>
+</ul>
+<h2>8. 从澄清到实现：IH 的实现环</h2>
+<p>对位 <code>agent-specs/AGI_基础环_v1.md</code> 六环：</p>
+<p>1. <strong>切片环</strong>：读 Hom——把一次事件/消息/盘口变成可携带的截面。 2. <strong>停止环</strong>：触发「停」——判据冻结或自嘲刹车，不许无穷自引。 3. <strong>动作环</strong>：I 主 H 用——生成权归 Intrinsic，动作才出去。 4. <strong>回灌环</strong>：把这只账写回判据库/账本（自账与场账各一笔），可修订但留痕。 5. <strong>代价环</strong>：谁付钱、错了怎么认、反例不删。 6. <strong>边界环</strong>：对外动作的确认边界；边界外只读不写。</p>
+<p><strong>自组织的最小定义</strong>：约束（判据、账、刹车）由系统自己生产并在运行中修订——不是外部 prompt 直接规定。 <strong>诚实标注</strong>：目标/算力/身体/关系仍在外部；按论文标准这是「工程近似」，不是本体论意义上的闭合。</p>
+<h2>9. 现有落点与缺口</h2>
+<ul>
+<li>已有：<code>knowledge/00-框架/01-IH统一框架.md</code>（三域/判据三条/三态/不要做）；<code>settled/week/IH.docx</code>；<code>agent-specs/AGI_基础环_v1.md</code>；<code>judge</code> 的决策账（propose/settle）；<code>plugins/devgate</code>（declare/verify 的证据闸）。</li>
+<li>缺口：① 判据库本身没有「由系统生成并被修订」的字段与流程；② 没有秒级「下潜-收回」的记录器；③ 没有失败形态（只探不收/只收不探/自引）的自动识别；④ 冻结判据的到期清理没有接进日常；⑤ Hom/Intrinsic 的论纲还需要 YG 对「Hom of Hom」给一句定音。</li>
+</ul>
+<h2>10. 待确认（不替 YG 立论）</h2>
+<ul>
+<li>Hom of Hom 的具体含义。</li>
+<li>Intrinsic「不可表的那个东西」的边界。</li>
+<li>秒级回来，是主观时间还是外部可测时间。</li>
+</ul>
+<h2>11. 引用锚点</h2>
+<ul>
+<li><code>knowledge/00-框架/01-IH统一框架.md</code></li>
+<li><code>knowledge/ih-rel/INDEX.md</code> 及 concepts/cases/playbook</li>
+<li><code>settled/week/IH.docx</code></li>
+<li><code>agent-specs/研究_组织闭合_v1.md</code></li>
+<li><code>agent-specs/AGI_基础环_v1.md</code></li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

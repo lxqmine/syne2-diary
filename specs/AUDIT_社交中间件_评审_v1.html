@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>社交中间件 评审：文档、代码、测试记录三方对账</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>社交中间件 评审：文档、代码、测试记录三方对账</h1>
+<p class="meta">AUDIT_社交中间件_评审_v1.md　904 汉字</p>
+<h1>社交中间件 评审：文档、代码、测试记录三方对账</h1>
+<p>评审对象是整个 prj：<code>plugins/dsh-social/</code> + <code>tools/social/</code> + <code>tools/secrets/</code> + <code>agent-specs/</code> 里与它相关的九份文档。取证脚本 <code>tools/social/audit.mjs</code>（只读，13 项），不是靠眼睛看。</p>
+<p>首次跑：<strong>13 项里 7 项红</strong>。红的原因分两类——五处是工程真缺陷，两处是我写的断言太粗。</p>
+<h2>一、真缺陷（已修）</h2>
+<h3>1. 探活自己也在写记录：一次调用两行，一行还缺字段</h3>
+<p><code>tools/social/probe.mjs</code> 第 76 行有 <code>appendFileSync(CALLS, …)</code>，而 <code>engine.recordCall</code> 也在写同一份文件。同一秒同一动作出现两行，其中一行没有 <code>source</code>（旧格式，带 <code>items</code> 不带 <code>source</code>）。</p>
+<p>账里 1605 行，其中 <strong>61 行无 <code>source</code></strong>、<strong>33 组同秒跨来源</strong>。后果不只是脏：<code>source</code> 分布统计会算错、<code>empty</code> 占比分母会翻倍、"唯一落盘点"这句话直接是假的。</p>
+<p>修法：删掉 probe 的写入（记录只由引擎写），探活只负责测量。</p>
+<h3>2. 测试把 794 行假平台写进了生产账</h3>
+<p><code>fake1…fake49</code>、<code>fk_ok200</code>、<code>fk_hugeBody</code>、<code>fakesecret</code>、<code>juejin2</code>、<code>不存在的平台</code>……<strong>66 种假平台、794 行</strong>。都是 150 案与自检的假客户端留下的，因为引擎默认写 <code>.social/calls.jsonl</code>。</p>
+<p>修法两处：引擎记录路径认 <code>SOCIAL_RECORD</code> 环境变量；<code>selftest.mjs</code> 与 <code>lab3.mjs</code> 一进来就把自己指到 <code>.tmp/</code>。之后清账：<strong>1605 → 750 行</strong>（794 假 + 61 旧格式）。</p>
+<h3>3. 同毫秒同耗时的重复行 25 组</h3>
+<p>同一次调用被记了两遍，指纹完全一样（<code>ts</code> + <code>ms</code> + 平台 + 动作全同）。修法：<code>recordCall</code> 里加一道内存指纹（<code>ts+platform+action+ms</code>），5000 条一清。清账再去 <strong>751 → 725 行</strong>。</p>
+<p>注意这与"连打两次"不是一回事：连打两次 <code>ms</code> 会差 1ms 左右，37 组假重复全栽在这上面（见第二节第 2 条）。</p>
+<h3>4. 错误层：文档 5 层，代码 8 层</h3>
+<p>代码里在发的是 <code>input</code>/<code>auth</code>/<code>sign</code>/<code>api</code>/<code>block</code>/<code>budget</code>/<code>upstream</code>/<code>runtime</code>；<code>DESIGN_社交中间件_v3.md</code> §5 只有 5 条，缺 <code>api</code>、<code>block</code>、<code>runtime</code>。缺 <code>block</code> 最要命——412（WAF）与 fetch 直接抛都归它，而这两类最容易被误判成"平台变了"。</p>
+<p>修法：文档补三条，标明"可重试"与"处置"，<code>api</code> 单独写一句"这条永远是我们写错"。</p>
+<h3>5. 记录层"唯一权威"没写清</h3>
+<p><code>.social/calls.jsonl</code> 与 <code>.social/calls.db</code> 并存（db 是 SQLite 实验件）。文档没说谁权威，将来一定有人读错那份。修法：DESIGN 补一段——权威只有 jsonl，db 是迁移 psql 前的对照件；顺带把"探活曾双写"这件事本身写进去。</p>
+<h2>二、我的断言写错的两处（记下来，别当缺陷修）</h2>
+<p>1. <strong><code>empty</code> 恒 <code>null</code></strong>：我把它当数据缺失。翻文档第 279 行，原文就写着"引擎行是 <code>empty: null</code>（引擎不二次解析响应体）"，是诚实的设计。断言改成查文档有没有写清，而不是查数据有没有值。 2. <strong>同秒重复</strong>：只按 <code>ts</code> 到秒 + 平台 + 动作去重，把"连打两次"的幂等测试判成双记。改成同毫秒且同 <code>ms</code> 才算重复。</p>
+<p>两处教训同一句：<strong>断言写错比代码写错更贵</strong>，因为它会骗你去改本来没错的代码。</p>
+<h2>三、对完账之后仍然对不上的三处（不是缺陷，是缺口）</h2>
+<ul>
+<li><code>REQ_社交中间件_v3.md</code> 24 条需求里 5 条未实现（限流、冷却、重试、跨平台同语义、并发编排）。文档有标记，不算撒谎，但"已实现"三个字不能扩展着读。</li>
+<li><code>实验_150案_v1.md</code> 里 <code>429/5xx</code> 与截断两条已修，第二轮又带出截断的次生伤害（条目数被一起截掉），说明第一轮修得不够深。</li>
+<li><code>calls.db</code> 里是 510 行的历史快照，jsonl 是 725 行现行账，两者没同步。按"db 是实验件"的口径这是允许的，但任何引用 db 的数字都必须注明时点。</li>
+</ul>
+<h2>四、复验</h2>
+<p>| 命令 | 结果 | |---|---| | <code>node tools/social/audit.mjs</code> | 13 项，失败 0 | | <code>node tools/social/test/selftest.mjs</code> | PASS 26 通过 0 失败 | | <code>SOCIAL_RECORD=.tmp/lab-calls.jsonl node tools/social/lab3.mjs</code> | A50 / B50 / C50，全过 | | <code>node tools/social/check.mjs</code> | 10 家、90 动作、已验证 63、有问题 0 | | 生产账 | 跑 lab3 前后都 725 行（隔离生效） |</p>
+<p>改动合计：<code>probe.mjs</code> 删 1 行、<code>engine.mjs</code> +8 行（记录路径 + 指纹去重）、<code>selftest.mjs</code> +3 行、<code>lab3.mjs</code> +2 行、DESIGN +4 段。没有新依赖，没有新接口，交互不变。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

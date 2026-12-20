@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模块边界 v1（2026-12-17）</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>模块边界 v1（2026-12-17）</h1>
+<p class="meta">模块边界_v1.md　463 汉字</p>
+<h1>模块边界 v1（2026-12-17）</h1>
+<p>一句话：<strong>每个模块只认三种通道——CLI、HTTP、文件契约；跨模块不许 import 内部实现。</strong> 散的原因不是文件多，是同一件事有两份实现、一份在 <code>tools/</code> 一份在 <code>.tmp/</code>、第三份在 <code>agent-specs/pack/</code>。</p>
+<h2>一、六个模块，各养各的</h2>
+<p>| 模块 | 只干一件事 | 入口 | 允许依赖 | 禁止 | |---|---|---|---|---| | <code>tools/social/</code> + <code>plugins/dsh-social/</code> | 社交平台协议接入（客户端 / 引擎 / 配置 / 动作 / MCP） | <code>tools/social/mcp.mjs</code>、<code>plugins/dsh-social</code> 工具 | 只经 <code>loadClients → makeEngine → call</code>；用户脚本只调 engine 或 HTTP | 用户脚本直连平台签名；插件里出现一次性巡检脚本 | | <code>tools/report/</code> | 当日机理报告：取数 → facts → verify → 排版 → 同步 | <code>fetch.mjs</code>、<code>verify.mjs</code>、<code>gongwen/cli.mjs</code> | 只读文件与公开 HTTP；不 import 社交、不 import server | 把日期写死在脚本里；<code>.tmp/</code> 里再长一份 facts 脚本 | | <code>tools/stock/</code>、<code>tools/finance/</code>、<code>tools/pipeline/</code> | 行情与基本面取数 + ETL | <code>westock.mjs</code>、<code>finance/ingest.py</code>、<code>pipeline/daily.py</code> | 写 <code>raw/*</code>；只读 <code>tools/stock</code> 的 client | 报告直接调东财/新浪；不写库的脚本混进 pipeline | | <code>server/</code> + <code>web/</code> | 只读 API 与看板（查询、缺口显式） | <code>uvicorn app.main:app</code>、Next 静态 | 只读 <code>raw/md/metric/judge/public</code> 视图 | 写业务表；把 <code>.tmp</code> 当数据源 | | <code>plugins/dsh-hub/</code>、<code>hub/</code>、<code>tools/site/</code> | 发布与页面（报告归档、站点） | <code>hub/bin/sync-hub.mjs</code>、<code>publish.sh</code> | 读 <code>reports/</code>、<code>knowledge/</code>、<code>dist/</code> | 自己再生成一份报告 | | <code>agent-specs/</code> + <code>knowledge/</code> | 规格与知识（人写） | 文件 | 无 | 被工具当运行时输入外的唯一真源时没有版本 |</p>
+<h2>二、三条通道（唯一允许的跨模块方式）</h2>
+<p>1. <strong>CLI</strong>：<code>node tools/report/fetch.mjs --date ... --out ...</code>，stdout 只放结果，错误非零退出。 2. <strong>HTTP</strong>：<code>GET /api/v1/*</code> 只读；<code>POST /api/v1/claims</code> 唯一写。 3. <strong>文件契约</strong>：<code>facts-YYYY-MM-DD.json</code>（schema 在 <code>agent-specs/pack/report-kit/facts.schema.json</code>）、<code>reports/YYYY-MM-DD.md</code>、<code>trace-*.json</code>。写者只写自己的文件。</p>
+<h2>三、pack 是导出产物，不是第二份源码</h2>
+<p><code>agent-specs/pack/report-kit/</code> 是从 <code>tools/report/</code> + <code>template.md</code> 导出的快照；<strong>任何手改都必须回流</strong>。 规矩：改完 <code>tools/report/</code> 跑一次导出（<code>node tools/report/export-kit.mjs</code>），pack 里的 <code>tools/</code> 不独立演化。 现在已有漂移（kit 的 <code>verify.mjs</code> 70 行只查六指标，<code>tools/report/verify.mjs</code> 78 行查十节结构）——以证据多者为准，下一次导出时统一。</p>
+<h2>四、判据（散没散，看三条）</h2>
+<ul>
+<li>同一功能有第二个入口 → 删一个。</li>
+<li>模块 A 的脚本里 <code>import .../B/...</code> → 改成调 B 的 CLI/HTTP。</li>
+<li><code>.tmp/</code> 里出现被提醒/定时/文档引用的脚本 → 立刻搬进所属模块，<code>.tmp/</code> 只留一次性草稿。</li>
+</ul>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

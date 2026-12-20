@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RouteSizer: Sizing Wide Expert Parallelism from Routing Statistics in Mixture-of-Experts Inference</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/knowledge/">← 知识库</a></div>
+<h1>RouteSizer: Sizing Wide Expert Parallelism from Routing Statistics in Mixture-of-Experts Inference</h1>
+<p class="meta">社交平台输入/arxiv/AI Infra/2026-12/daily-012-2026-12-17-2612.28236.原文.md　12 汉字</p>
+<h1>RouteSizer: Sizing Wide Expert Parallelism from Routing Statistics in Mixture-of-Experts Inference</h1>
+<ul>
+<li>arXiv：2612.28236</li>
+<li>作者：Dezhen Lu, Runguo Li, Zixiang Ni, Yuchen Tang, Jiaxing Yang</li>
+<li>发布：2026-12-17T09:16:01Z</li>
+<li>分类：cs.DC</li>
+<li>链接：https://arxiv.org/abs/2612.28236</li>
+<li>主题：AI Infra</li>
+</ul>
+<h2>摘要</h2>
+<p>Mixture-of-experts serving spreads experts over many GPUs and sets redundancy, statistics windows and width by empirical constants. We present RouteSizer, which predicts from routing statistics the load of the busiest rank, on which every layer waits, and the number of experts a rank touches, and bounds replication; we validate it on recorded routes of Qwen3-30B-A3B, OLMoE-1B-7B and gpt-oss-20b over three corpora and on an inference engine. The main result is the busiest rank. A Monte Carlo estimate over the calibration routing distribution gives its excess load within a few percent on a split-half check, and frozen checks of this load held on five further model-corpus pairs of two models and on all three corpora of a third. This needs calibration and served traffic from the same corpus: calibrating on one corpus and serving another stayed within the frozen band on only 3 of 18 ordered pairs. The distinct experts a rank touches are predicted within 2% in every cell of the five pairs, but not on one corpus of the third model. It bounds the redundant experts needed for balance from both sides and quantifies the extra redundancy that the even splitting of engines needs. It suggests that statistics windows count documents more than steps (longer documents also help, more than a frozen rule assumed), and the occupancy forms transfer to the engine. A table maps each deployed constant to the routing statistic it depends on; width selection and the rearrangement period need more than route statistics. A fixed replication margin failed on code prompts for two of the three models, and the cross-node transfer of the step-time law remains open; a ledger reports every criterion with its outcome, including failures.</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>

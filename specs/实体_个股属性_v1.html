@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>个股实体：属性分层与四面展示 v1</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="/syne2-diary/specs/">← 规范与交易</a></div>
+<h1>个股实体：属性分层与四面展示 v1</h1>
+<p class="meta">实体_个股属性_v1.md　1,063 汉字</p>
+<h1>个股实体：属性分层与四面展示 v1</h1>
+<p>一句话：一只股票不是一个"评分"，是一个<strong>有四个变化速度的实体</strong>；属性按变化速度分层，展示按侧面切开，判断单独放，不许混进属性里。</p>
+<h2>一、为什么按"变化速度"分层，而不是按"内容"分层</h2>
+<p>按内容分（公司/财务/股价）会犯一个错：把"今天涨停"和"毛利率 32%"放在同一张表里，读者无法知道哪一条明天就变了。</p>
+<p>按速度分只有三层，各自有各自的寿命与出处要求：</p>
+<p>| 层 | 变化速度 | 谁维护 | 必备元数据 | 过期怎么办 | |---|---|---|---|---| | 慢层 | 季/年 | 人（写判据与出处） | <code>src</code>（年报/公告/半年报/调研）+ <code>ver</code>（核/传/未披） | 不删，加新版本，旧版留档 | | 中层 | 日 | 机器算 + 人判 | <code>asof</code> + <code>window</code>（分位窗口） | 每日重算，分位一起重算 | | 快层 | 分钟/日 | 机器抓 | <code>asof</code>（必须精确到分钟） | <strong>过期即不显示</strong>，不显示昨天的"今天" |</p>
+<p>一条硬规则：<strong>慢层字段没有出处就等于没填</strong>。快层字段没有 <code>asof</code> 就等于没填。</p>
+<h2>二、三层字段</h2>
+<h3>慢层（慢到可以写进简历）</h3>
+<ul>
+<li><code>identity</code>：名称、代码、市场、行业、<strong>所属链 / 环节 / 在该环节的角色</strong>（这三个是本模型的核心，比"行业"精确：一样是"IT服务"，集成商和芯片商不是一个东西）、主业一句话、实际控制人。</li>
+<li><code>finance</code>：报告期、营收与同比、净利与同比、毛利率、净利率、ROE、负债率、现金。<strong>一列一报告期</strong>，不合并成"最新"。</li>
+<li><code>moat</code>：壁垒证据（每条：一句话 + 出处 + 核/传/未披）。没有证据宁可空着，不许写"行业领先"。</li>
+</ul>
+<h3>中层（每天变，但要看位置）</h3>
+<ul>
+<li><code>price</code>：收盘、涨跌、成交额、开高低、MA5/10/20/60、52 周高低。</li>
+<li><code>percentile</code>：<strong>在它自己历史里的位置</strong>——价格分位、成交额分位、估值分位（PE/PB，需 <code>finance</code> 支撑）。窗口写死（3y/5y/全部），换窗口必须显示。</li>
+<li>分位是这一层的意义：涨 9% 在低位是启动，在高位是尾声，同一个数字两个意思。</li>
+</ul>
+<h3>快层（会消失的东西）</h3>
+<ul>
+<li><code>limitUp</code>：是否涨停、连板数、封单、封单/成交比、涨停理由所属行业。</li>
+<li><code>emotion</code>：龙虎榜、主力净流入、题材热度、换手异常。</li>
+<li><code>events</code>：公告、新闻、催化（带时间与出处）。</li>
+<li><code>quotes</code>：别人怎么说（谁、哪天、什么立场、原文链接）。</li>
+</ul>
+<h3>派生层（不是属性，是判断）</h3>
+<p><code>stage</code>（处在哪一段）、<code>grade</code>（档位）、<code>thesis</code>（一句话判断）、<code>invalidates</code>（什么情况下作废）、<code>nextChecks</code>（下一步核什么）、<code>confidence</code>。</p>
+<p>派生层<strong>只许人写</strong>。机器可以给候选（如"6 板、封单比 0.10"），但不许自动生成结论——结论必须能被次日打掉，能被追到是谁写的。</p>
+<h2>三、四面展示（同一个实体，四种看法）</h2>
+<p>一页四栏，不是四次刷新，是同一份 JSON 的四个切面：</p>
+<p>1. <strong>概览</strong>：它是什么（链/环节/角色/主业）+ 现在什么价 + 52 周区间 + 一句判断。回答"我在看谁"。 2. <strong>基本面</strong>：按报告期的序列 + 壁垒证据 + 缺什么。回答"它靠什么赚钱"。 3. <strong>历史坐标</strong>：三条分位尺（价格/成交额/估值）+ 均线位置。回答"现在是贵还是便宜、是热闹还是冷清"。 4. <strong>今天的情绪</strong>：涨停/连板/封单比 + 事件 + 别人的话，<strong>每条带 asof</strong>。回答"今天为什么动"。</p>
+<p>缺的字段显示"缺"，不显示 0、不显示"—"充数：一张卡片的诚实度取决于它敢露多少空。</p>
+<h2>四、落地</h2>
+<ul>
+<li>数据：<code>data/entities/&lt;code&gt;.json</code>（单实体一文件，人机共写；慢层与派生层人写，中快层机器写）</li>
+<li>生成：<code>node tools/report/entity.mjs 000158 --date 2026-12-03</code> → 写 JSON + <code>reports/entities/&lt;code&gt;.html</code></li>
+<li>重跑规则：机器层覆盖，人写层保留（脚本里有 keep 逻辑，见 <code>entity.mjs</code> 的 <code>keepPath</code>）</li>
+<li>当前缺口：财务字段全空（westock 凭据丢失，<code>data_finance</code> 取不到）；情绪与事件未接（龙虎榜/主力/新闻）</li>
+</ul>
+<h2>五、与板块日报、股票池的关系</h2>
+<ul>
+<li><strong>板块日报</strong>回答"今天钱往哪里去"（横向、按天）。</li>
+<li><strong>实体卡</strong>回答"这一家到底怎么样"（纵向、按公司）。</li>
+<li><strong>股票池</strong>是两者的交集：从板块日报的龙头里挑出实体卡过关的，进池子要写"凭什么"和"什么情况下出池"。</li>
+</ul>
+<p>顺序不能反：先有实体卡，再谈池子；否则池子就是一张好感名单。</p>
+<footer>自动生成。每次发布覆盖。</footer>
+</div></body></html>
