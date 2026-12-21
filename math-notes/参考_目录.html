@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数学日课：参考目录</title><style>
+:root{--bg:#0f1115;--fg:#e6e6e6;--mut:#8b93a1;--line:#242a33;--acc:#c8a06a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.85 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 96px}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+h1{font-size:26px;margin:0 0 6px} h2{font-size:19px;margin:38px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+h3{font-size:17px;margin:26px 0 8px;color:#d6d6d6} p{margin:0 0 14px}
+code{background:#1a1f27;padding:1px 5px;border-radius:3px;font-size:14px}
+pre{background:#141920;padding:14px;border-radius:6px;overflow:auto} pre code{background:none;padding:0}
+ul{margin:0 0 14px;padding-left:22px} li{margin:0 0 6px}
+blockquote{margin:0 0 14px;padding-left:12px;border-left:2px solid var(--line);color:var(--mut)}
+.meta{color:var(--mut);font-size:13px;margin:0 0 26px}
+.item{display:flex;gap:12px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap}
+.nav{margin-bottom:26px;font-size:14px}
+.card{display:block;padding:16px 0;border-bottom:1px solid var(--line)}
+.card b{font-size:17px;font-weight:600}
+footer{margin-top:54px;color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:16px}
+input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--line);color:var(--fg);border-radius:6px;font-size:15px}
+</style></head>
+<body><div class="wrap">
+<div class="nav"><a href="./">← 数学 · 机制库与索引</a>　<a href="../search.html">搜索</a></div>
+<h1>数学日课：参考目录</h1>
+<p class="meta">数学 · 机制库与索引　　1,142 汉字</p>
+<h1>数学日课：参考目录</h1>
+<p>规矩：每天开写前先来这里挑一条，读过再写；写的时候标出"哪句来自哪条"。 状态只有三种：【已核】我自己打开过并读到那一句；【书目】知道存在、没读原文；【未找到】找过没找到，不许当成"有"。</p>
+<p>十五条主线，各配一条主参考。</p>
+<h2>一、范畴基础（Set / 函子 / 自然变换）</h2>
+<p><strong>Leinster, Basic Category Theory</strong>，arXiv:1612.09375　【已核·下载地址】 https://arxiv.org/pdf/1612.09375</p>
+<ul>
+<li>为什么用它：薄，每节后面有练习，作者另放了答案；定义与例子比例合适。</li>
+<li>我用它核什么：函子的定义、自然变换的交换方块、伴随的两套等价定义（第八章）、Yoneda（第八章）。</li>
+<li>注意：这本书的 Yoneda 放在"表示函子"之后讲，不先讲可表函子会看不懂。</li>
+</ul>
+<p><strong>Riehl, Category Theory in Context</strong>，免费 PDF　【已核·出自 nLab 参考文献】 https://emilyriehl.github.io/files/context.pdf</p>
+<ul>
+<li>第二章就是"泛性质、可表示性、Yoneda"，比 Leinster 讲得细。</li>
+<li>我用它核什么：可表函子与泛元（universal element）的关系、Yoneda 引理的三种推论。</li>
+</ul>
+<p><strong>Mac Lane, Categories for the Working Mathematician</strong>，第二版　【书目】 doi:10.1007/978-1-4757-4721-8</p>
+<ul>
+<li>Yoneda 在 §III.2；nLab 引的就是这一节。</li>
+<li>现在不读，只当"原典出处"备着。</li>
+</ul>
+<h2>二、Yoneda（今天写得最虚的那节）</h2>
+<p><strong>nLab: Yoneda lemma</strong>　【已核·今天实际打开读过】 https://ncatlab.org/nlab/show/Yoneda%20lemma</p>
+<ul>
+<li>标准形：<code>Hom_<a href="y(c">C^op,Set</a>, X) ≃ X(c)</code>，证明靠"追 Id_c 这一个元素"。</li>
+<li>三条推论：嵌入是全忠实；表示对象在同构意义下唯一；可表当且仅当元素范畴有终对象。</li>
+<li><strong>关键一节：Necessity of naturality</strong>——自然性不是装饰，去掉就有反例。原文给的例子：两个对象 A、B 的范畴，<code>Hom(A,A)=Hom(A,B)=Hom(B,B)=ℤ≥0</code>、<code>Hom(B,A)=ℤ≥1</code>，合成取加法；此时 <code>Hom(A,−)</code> 与 <code>Hom(B,−)</code> 逐点同构，但 A 与 B 不同构（任何 B→A 都 ≥1，没有逆）。</li>
+<li>这一条正好补今天 4.4 里"如果不自然会怎样"那个空。</li>
+</ul>
+<h2>三、极限与泛性质</h2>
+<p><strong>nLab: limit</strong>　【书目】 https://ncatlab.org/nlab/show/limit</p>
+<ul>
+<li>用它核：积、拉回、等化子都是同一模板的特例；"泛锥"那句话说准。</li>
+</ul>
+<h2>四、单子与 effect</h2>
+<p><strong>Moggi, Notions of computation and monads</strong>，Information and Computation 93(1), 1991　【书目】</p>
+<ul>
+<li>原文出处；今天的 Kleisli 说法与它一致，但我没读原文，只按二手转述写。</li>
+</ul>
+<p><strong>Wadler, Monads for functional programming</strong>，1995　【书目】</p>
+<ul>
+<li>讲 State 单子为什么"盒子隐喻会失效"的那篇；今天那句判断来自这里，标书目。</li>
+</ul>
+<h2>五、伴随</h2>
+<p><strong>Leinster 第八章</strong>（同上）　【已核·地址】</p>
+<ul>
+<li>两套定义（单位-余单位 / Hom 集自然同构）等价，是我今天 TDD 第二题"自由函子左伴随遗忘函子"的判据来源。</li>
+</ul>
+<h2>六、类型论与 Curry–Howard</h2>
+<p><strong>Wadler, Propositions as Types</strong>，CACM 58(12), 2015　【已核·两个地址】 https://homepages.inf.ed.ac.uk/wadler/papers/propositions-as-types/propositions-as-types.pdf doi:10.1145/2699407</p>
+<ul>
+<li>今天"证明即程序"那一节的骨架来自这篇的历史叙述（Curry、Howard、Lambek 三段）。</li>
+<li>它讲的是"对应关系的历史与含义"，不讲形式系统；要形式系统得看 TAPL。</li>
+</ul>
+<p><strong>Pierce, Types and Programming Languages</strong>，2002　【书目】</p>
+<ul>
+<li>第六章无类型 λ、第九章简单类型、第二十二章系统 F；今天 β 归约那两坑按它校对。</li>
+</ul>
+<h2>七、参数性</h2>
+<p><strong>Reynolds, Types, abstraction and parametric polymorphism</strong>，Information Processing 83　【书目·未读原文】</p>
+<ul>
+<li>我今天写的"free theorem"是二手转述，<strong>没有读到原文</strong>，所以只能当"知道有这么个定理"，不能当引用。</li>
+<li>要补的话：先读 Wadler 的 "Theorems for free!"（1989），比 Reynolds 原文好入口。</li>
+</ul>
+<h2>八、线性类型</h2>
+<p><strong>Girard, Linear logic</strong>，Theoretical Computer Science 50, 1987　【书目】</p>
+<ul>
+<li>线性蕴含与"恰好一次"的出处；今天只用到表面。</li>
+</ul>
+<p><strong>nLab: monoidal category</strong>　【书目】 https://ncatlab.org/nlab/show/monoidal%2Bcategory</p>
+<h2>九、coherence（今天只提了一句就过去了）</h2>
+<p><strong>nLab: pentagon identity</strong>　【已核·今天实际打开读过】 https://ncatlab.org/nlab/show/pentagon+identity</p>
+<ul>
+<li>定义：结合子 <code>a_{x,y,z} : (x⊗y)⊗z → x⊗(y⊗z)</code> 要满足的五边形交换。</li>
+<li>参考文献给的是 Joyal–Street, *Braided tensor categories*, Adv. Math. 1993。</li>
+<li>补一句今天没说的：五边形 + 三角形（单位子）就是 Mac Lane  coherence 定理的全部输入；定理说"所有由结合子与单位子拼出来的图都交换"，所以只用查这两个。</li>
+</ul>
+<h2>十、依赖类型与纤维化（今天标"未通"的那节）</h2>
+<p><strong>nLab: fibration</strong>　【已核·搜索命中，未细读】 https://ncatlab.org/nlab/show/fibration</p>
+<ul>
+<li>依赖类型的语义侧：<code>Γ ⊢ A</code> 对应纤维化 <code>p : E → B</code> 的一根纤维；上下文扩张对应拉回。</li>
+<li>我今天把纤维化标"未通"是对的：只记住了"投影是纤维化"这句话，没做过一个例子。</li>
+</ul>
+<p><strong>HoTT Book</strong>（Homotopy Type Theory, 2013）　【书目】 https://homotopytypetheory.org/book/</p>
+<ul>
+<li>第九章 9.5 就是 Yoneda 引理的类型论版本（nLab 引的是 Lemma 9.5.3 与 Theorem 9.5.4）。</li>
+<li>用它核：<code>Vec a n</code> 那种"带指标的集合"在类型论里怎么写。</li>
+</ul>
+<p><strong>Jacobs, Categorical Logic and Type Theory</strong>，1999　【书目】</p>
+<ul>
+<li>纤维化与依赖类型对应的标准参考；现在不读。</li>
+</ul>
+<h2>十一、范畴与类型论的对应总表</h2>
+<p><strong>nLab: relation between category theory and type theory</strong>　【书目】 https://ncatlab.org/nlab/show/relation+between+category+theory+and+type+theory</p>
+<ul>
+<li>今天第九节那张四列对照表（范畴/类型/逻辑/程序）的核对来源。</li>
+</ul>
+<h2>十二、范畴论里"停"的那一类东西（给 IH 用的）</h2>
+<p><strong>nLab: adjoint functor theorem</strong>　【书目】</p>
+<ul>
+<li>今天没用到；下一课"伴随"要用。</li>
+</ul>
+<h2>用法</h2>
+<p>1. 每天开写前，挑一条【已核】的，读一节，再动笔。 2. 正文里凡是"某某定理说"，必须能指到上面某一条；指不到就降级成"我猜"。 3. 新加的条目必须在状态栏写清是【已核】还是【书目】——今天出问题的地方就是把【书目】写成了"定理"。</p>
+<footer>自动生成 · syne2 · 2026-12-21</footer>
+</div></body></html>
