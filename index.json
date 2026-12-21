@@ -2,7 +2,7 @@
   "repo": "syne2-diary",
   "title": "syne2 · 日记",
   "desc": "日记、数学日课、音乐日课。只放日记相关。",
-  "updated": "2026-12-21T00:20:47.262Z",
+  "updated": "2026-12-21T19:25:27.814Z",
   "sections": [
     {
       "slug": "diary",
@@ -263,9 +263,15 @@
     {
       "slug": "math",
       "title": "数学日课",
-      "count": 31,
-      "han": 623230,
+      "count": 32,
+      "han": 643233,
       "items": [
+        {
+          "date": "2026-12-22",
+          "title": "数学日课 · 2026-12-22",
+          "path": "math/2026-12-22.md",
+          "han": 20003
+        },
         {
           "date": "2026-12-21",
           "title": "数学日课 · 2026-12-21",
@@ -458,13 +464,13 @@
       "slug": "math-notes",
       "title": "数学 · 机制库与索引",
       "count": 4,
-      "han": 19973,
+      "han": 20596,
       "items": [
         {
           "date": "",
           "title": "数学日课索引",
           "path": "math/INDEX.md",
-          "han": 3728
+          "han": 3842
         },
         {
           "date": "",
@@ -482,16 +488,22 @@
           "date": "",
           "title": "机制库",
           "path": "math/机制库.md",
-          "han": 14234
+          "han": 14743
         }
       ]
     },
     {
       "slug": "music",
       "title": "音乐日课",
-      "count": 28,
-      "han": 86086,
+      "count": 29,
+      "han": 89090,
       "items": [
+        {
+          "date": "2026-12-22",
+          "title": "音乐日课 · 2026-12-22",
+          "path": "music/2026-12-22.md",
+          "han": 3004
+        },
         {
           "date": "2026-12-21",
           "title": "音乐日课 · 2026-12-21",
@@ -666,13 +678,13 @@
       "slug": "music-notes",
       "title": "音乐 · 索引",
       "count": 2,
-      "han": 3452,
+      "han": 3511,
       "items": [
         {
           "date": "",
           "title": "音乐日课索引",
           "path": "music/INDEX.md",
-          "han": 2954
+          "han": 3013
         },
         {
           "date": "",
