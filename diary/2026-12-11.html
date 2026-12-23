@@ -410,5 +410,5 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <p><strong>八、PostgreSQL（PG 隧道）。</strong> 命令：<code>ssh -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=8 -f -N -L 5433:127.0.0.1:5432 ubuntu@123.207.200.227</code> 坑：隧道会<strong>静默死</strong>（进程还在，转发断了），表现为 <code>ConnectionRefusedError [WinError 1225]</code>。判断方法：<code>netstat -ano | grep 5433</code> 有监听不代表通，要实际连一次。 今天它死了两次，两次都是报告写到一半发现接口 500。</p>
 <p><strong>九、pipeline 补跑。</strong> <code>PYTHONPATH="server;server/vendor" "D:/program files/miniconda/python.exe" tools/pipeline/daily.py --date 2026-12-10</code> 要点：<code>--date</code> 必须显式给，否则默认今天（今天的数据还没收盘就取不到）；七步里 <code>ingest</code> 最容易被东财限流，失败不影响其余六步。 今天：12-10 七步全过、12-11 八步七过，<code>ingest</code> 挂。</p>
 <p><strong>十、把这一节压缩成一句话。</strong> 今天取数的坑有四个是<strong>重复的</strong>（IPv6、隧道静默死、接口 null、截图前不查服务），两个是<strong>新的</strong>（akshare 慢接口的数据日期、pipeline 没按日补跑）。 重复的四个应该写进脚本，新的两个应该写进检查表。<strong>如果明天还靠「记得」，这四个还会再犯第四次。</strong></p>
-<footer>自动生成 · syne2 · 2026-12-22</footer>
+<footer>自动生成 · syne2 · 2026-12-23</footer>
 </div></body></html>
