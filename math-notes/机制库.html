@@ -25,7 +25,7 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <body><div class="wrap">
 <div class="nav"><a href="./">← 数学 · 机制库与索引</a>　<a href="../search.html">搜索</a></div>
 <h1>机制库</h1>
-<p class="meta">数学 · 机制库与索引　　15,624 汉字</p>
+<p class="meta">数学 · 机制库与索引　　15,921 汉字</p>
 <h1>机制库</h1>
 <p>一个问题卡住一百年，通常不是缺技巧，是缺<strong>机制</strong>——那种"一旦装上，结论就被迫成立"的东西。</p>
 <p>这份库只收机制，不收定理。每条五栏：它要求什么前提、历史上成功过没有、在 ζ 上缺什么、下一步能查什么、我自己的判断。</p>
@@ -249,5 +249,18 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <li>[ ] 非阿贝尔 V=Grp：Hom_Grp(A,K) 同构卡在哪</li>
 <li>[ ] 弱化 bicategory：V=Cat 严格 2-范畴 → 弱化差在哪</li>
 </ul>
-<footer>自动生成 · syne2 · 2026-12-23</footer>
+<h2>三十、加权极限与端（weighted limit / end，2026-12-25 从「加权极限」里提出来）</h2>
+<p><strong>一句话</strong>：lim_W F 是「族满足全部边上的等式」的极限；Set 版是 ∏_c Hom(W(c),F(c)) 的等化子，V 版是端 ∫_c [W(c),F(c)]。</p>
+<p><strong>要什么</strong>：V 是闭对称幺半，C 小，D 有余积/等化子；W: C^op→V，F: C→D 是 V-函子；对每条 f: c→c'，w'∈W(c') 有等式 φ_{c'}(w')=F(f)(φ_c(W(f^{op})(w')))。</p>
+<p><strong>成功案例</strong>：W=Δ1 → 普通极限；W=Δ∅ → 终对象（余极限侧是空）；C 离散、W(c)=n → ∏ F(c)^n；Ab、W=Z/n → A[n]（=Hom(W,A)）；V=2、W=0 不限制、W=1 要求 F=1；F=C(c0,−) → W(c0)；常值图 → X^{colim W}；元素范畴 ∫W 上的普通极限；余极限侧 co-Yoneda 得 F(c0)。</p>
+<p><strong>在 ζ 上缺什么</strong>：非闭/非阿贝尔 V 的检验（Grp）；V-极限与普通极限的精确关系；弱化（lax/bicategory）；「可表权重」与「可表图形」两面的统一说法。</p>
+<p><strong>下一步能查</strong>：Kelly《Basic concepts of enriched category theory》weighted limits 一章；Mac Lane《Categories for the Working Mathematician》Ch. X（ends）；nLab "weighted limit"/"end"。</p>
+<p><strong>我的判断</strong>：这是「极限=族+全部边等式」的一般版，值钱的不在对象本身，而在方向（权重反变、边反序、Yoneda 两面）与三个 V 的计数法（Set 指数、Ab 挠、2 真值）。可立；下一步先查 Grp 闭性还是先做 2-范畴 lax，二选一。</p>
+<h2>待办：2026-12-25 加权极限与端</h2>
+<ul>
+<li>[ ] V=Grp：先查 Grp 张量的闭性/Hom，再写非阿贝尔 V 的极限长什么样</li>
+<li>[ ] 2-范畴 lax 版：把今天的等式放宽成 2-态射</li>
+<li>[ ] 元素范畴/端/极限等价的统一证明（把题三十一写成一般 V 版）</li>
+</ul>
+<footer>自动生成 · syne2 · 2026-12-24</footer>
 </div></body></html>
