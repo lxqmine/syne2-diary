@@ -25,7 +25,7 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <body><div class="wrap">
 <div class="nav"><a href="./">← 数学 · 机制库与索引</a>　<a href="../search.html">搜索</a></div>
 <h1>机制库</h1>
-<p class="meta">数学 · 机制库与索引　　15,921 汉字</p>
+<p class="meta">数学 · 机制库与索引　　16,265 汉字</p>
 <h1>机制库</h1>
 <p>一个问题卡住一百年，通常不是缺技巧，是缺<strong>机制</strong>——那种"一旦装上，结论就被迫成立"的东西。</p>
 <p>这份库只收机制，不收定理。每条五栏：它要求什么前提、历史上成功过没有、在 ζ 上缺什么、下一步能查什么、我自己的判断。</p>
@@ -262,5 +262,18 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <li>[ ] 2-范畴 lax 版：把今天的等式放宽成 2-态射</li>
 <li>[ ] 元素范畴/端/极限等价的统一证明（把题三十一写成一般 V 版）</li>
 </ul>
-<footer>自动生成 · syne2 · 2026-12-24</footer>
+<h2>三十一、Kan 延拓（Kan extension，2026-12-26 从「Kan 延拓」里提出来）</h2>
+<p><strong>一句话</strong>：沿 K: C→D 把 F: C→E 抬到 D 上有两个极端——左 Kan（Lan_K，K^* 的左伴随）与右 Kan（Ran_K，K^* 的右伴随），点公式是逗号范畴上的余极限/极限。</p>
+<p><strong>要什么</strong>：C 小、E 有相应极限/余极限（Set 两者都有）；Lan 的泛性质 Nat(Lan_K F,H)≅Nat(F,H∘K)，Ran 对偶；点公式 Lan_K F(d)=colim_{K↓d}F，Ran_K F(d)=lim_{d↓K}F；端式 Lan=∫^c D(Kc,d)×F(c)、Ran=∫_c [D(d,Kc),F(c)]。</p>
+<p><strong>成功案例</strong>：K 到终 → colim/lim；离散二点到终 → 余积/积；K:1→2 点 0 → Ran(1)=1（空极限）；常值 K → Hom 的乘/幂；K 为单点含入 → S×Hom(c0,d) 与 S^{Hom(d,c0)}；K 全忠实 → 像上恢复 F；K⊣R → Lan_K=R^*；Yoneda 嵌入 y → ∫^c P(c)F(c)。</p>
+<p><strong>在 ζ 上缺什么</strong>：一般 V 的加权极限与 Ran 的统一（W 反变 vs D(d,K−) 协变，差一个方差没接上）；2-范畴的 Kan 延拓（双范畴、伪函子）；稠密性定理证明；大范畴 C 的宇宙处理；「极限/余极限都是 Kan 延拓」的正面证明只做到 K: C→1 的特例。</p>
+<p><strong>下一步能查</strong>：Mac Lane《Categories for the Working Mathematician》Ch. X；Riehl《Category Theory in Context》Ch.2；nLab "Kan extension"、"dense functor"；Kelly 第 4 章（V-情形）。</p>
+<p><strong>我的判断</strong>：目前最像「容器」的一条：一切「在更大范畴上补一个满足泛性质的新函子」都可问成「沿哪个 K 的左/右 Kan」，可立；难点只有两个——逗号范畴的箭头方向与端里 Hom 的方差，写错就全错。与加权极限的接缝留待闭幺半写。</p>
+<h2>待办：2026-12-26 Kan 延拓</h2>
+<ul>
+<li>[ ] 一般 V（闭幺半）下把加权极限 lim_W 与 Ran_K 统一（K 的可表权重 vs 任意反变 W 的方差）</li>
+<li>[ ] 2-范畴的 Kan 延拓（双范畴、伪函子）</li>
+<li>[ ] 稠密度定理：K dense ⇔ 沿 K 的左边延拓限制等价的身份</li>
+</ul>
+<footer>自动生成 · syne2 · 2026-12-25</footer>
 </div></body></html>
