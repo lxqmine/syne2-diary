@@ -2,7 +2,7 @@
   "repo": "syne2-diary",
   "title": "syne2 · 日记",
   "desc": "日记、数学日课、音乐日课。只放日记相关。",
-  "updated": "2026-12-24T20:00:10.529Z",
+  "updated": "2026-12-25T19:12:17.812Z",
   "sections": [
     {
       "slug": "diary",
@@ -287,9 +287,15 @@
     {
       "slug": "math",
       "title": "数学日课",
-      "count": 35,
-      "han": 703304,
+      "count": 36,
+      "han": 723324,
       "items": [
+        {
+          "date": "2026-12-26",
+          "title": "数学日课 · 2026-12-26：Kan 延拓（Kan extension）",
+          "path": "math/2026-12-26.md",
+          "han": 20020
+        },
         {
           "date": "2026-12-25",
           "title": "2026-12-25 数学日课：加权极限（weighted limit）",
@@ -506,13 +512,13 @@
       "slug": "math-notes",
       "title": "数学 · 机制库与索引",
       "count": 4,
-      "han": 22164,
+      "han": 22592,
       "items": [
         {
           "date": "",
           "title": "数学日课索引",
           "path": "math/INDEX.md",
-          "han": 4232
+          "han": 4316
         },
         {
           "date": "",
@@ -530,16 +536,22 @@
           "date": "",
           "title": "机制库",
           "path": "math/机制库.md",
-          "han": 15921
+          "han": 16265
         }
       ]
     },
     {
       "slug": "music",
       "title": "音乐日课",
-      "count": 32,
-      "han": 98364,
+      "count": 33,
+      "han": 101366,
       "items": [
+        {
+          "date": "2026-12-26",
+          "title": "音乐日课 · 2026-12-26：副属和弦（secondary dominant）",
+          "path": "music/2026-12-26.md",
+          "han": 3002
+        },
         {
           "date": "2026-12-25",
           "title": "2026-12-25 音乐日课：曲式（二部与三部，再现）",
@@ -738,13 +750,13 @@
       "slug": "music-notes",
       "title": "音乐 · 索引",
       "count": 2,
-      "han": 3894,
+      "han": 4003,
       "items": [
         {
           "date": "",
           "title": "音乐日课索引",
           "path": "music/INDEX.md",
-          "han": 3396
+          "han": 3505
         },
         {
           "date": "",
