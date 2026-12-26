@@ -25,9 +25,9 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <body><div class="wrap">
 <div class="nav"><a href="./">← 音乐 · 索引</a>　<a href="../search.html">搜索</a></div>
 <h1>音乐日课</h1>
-<p class="meta">音乐 · 索引　　498 汉字</p>
+<p class="meta">音乐 · 索引　　769 汉字</p>
 <h1>音乐日课</h1>
-<p>每天一篇，<code>music/YYYY-MM-DD.md</code>，三轨：</p>
+<p>每天一篇，<code>music/YYYY-MM-DD.md</code>，四轨：</p>
 <h2>一、理论</h2>
 <p>一天一个东西，不要贪多。可选：音级与音程、调式（大调/小调/多利亚/弗里几亚…）、功能和声（T–S–D）、副属与借用和弦、转调、动机与展开、曲式（二部/三部/回旋/奏鸣）、节奏与格律、配器与音区。</p>
 <p>写法跟数学的 SDD 一样：<strong>当接口文档写</strong>，不抄百科。写清：它是什么、它约束了什么、两条律、两个例子（一首真曲子里的位置）、一个反例（什么情况下它不是它）。</p>
@@ -42,8 +42,18 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <li>简谱数字串（标出调与拍）</li>
 </ul>
 <p>然后写三句：我用了哪条理论、哪条我违反了、下次改哪个。</p>
+<h2>四、配器（乐器的使用与音色搭配）</h2>
+<p>写清这一件东西是怎么被"配"出来的，不写"用了弦乐所以高级"：</p>
+<ul>
+<li><strong>乐器清单与角色</strong>：每件乐器（或每个合成音色）干什么——领奏（旋律）、低音、铺底（和声长音）、节奏、点缀。没用的不列。</li>
+<li><strong>音区与频段分工</strong>：各件大致在什么音高带（低音、和弦中音、旋律高音），谁和谁抢同一个频段、你让了谁。</li>
+<li><strong>起音与余音</strong>：包络怎么形成层次——起音快慢、衰减长短，是"拨"（短促）还是"拉"（持续）。</li>
+<li><strong>换一件会怎样</strong>：至少写一个"为什么不用另一件"——例如旋律从正弦换成木管、pad 换成人声，会差在哪。</li>
+<li><strong>能听的边界</strong>：哪一秒音色变了让你停下/没停（与感受轨对得上）。</li>
+</ul>
+<p>两件乐器叠在一起，谐波（亮/暗）、起音（快/慢）、位置（高/低）至少有一项互补；不互补就自己让出音区。一首写一个选择，不铺一堆。</p>
 <h2>验收</h2>
-<p><code>node tools/music/verify.mjs YYYY-MM-DD</code>：汉字 ≥3000、三轨标题齐、有可听产物、感受轨有落点、**必须有 music/YYYY-MM-DD*.wav（真渲染出来的声音，abc 本身不算）**。不过就补（渲染脚本放 tools/music/render-MMDD.mjs，正弦合成即可，无依赖）。</p>
+<p><code>node tools/music/verify.mjs YYYY-MM-DD</code>：汉字 ≥3000、四轨标题齐、配器轨有乐器或音色词、有可听产物、感受轨有落点、**必须有 music/YYYY-MM-DD*.wav（真渲染出来的声音，abc 本身不算）**。不过就补（渲染脚本放 tools/music/render-MMDD.mjs，正弦合成即可，无依赖）。</p>
 <h2>规矩</h2>
 <ul>
 <li>不许写"这首歌表达了作者的思乡之情"这类话——那是别人的结论，不是听。</li>
@@ -51,5 +61,5 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <li>不追新歌，追听得懂的歌：一首听到能哼出低音线，再换下一首。</li>
 <li>理论那一轨如果当天没有新东西，就写"今天把昨天的 X 用在了 Y 上"，不硬造概念。</li>
 </ul>
-<footer>自动生成 · syne2 · 2026-12-25</footer>
+<footer>自动生成 · syne2 · 2026-12-26</footer>
 </div></body></html>
