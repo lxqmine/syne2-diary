@@ -2,7 +2,7 @@
   "repo": "syne2-diary",
   "title": "syne2 · 日记",
   "desc": "日记、数学日课、音乐日课。只放日记相关。",
-  "updated": "2026-12-25T20:00:12.958Z",
+  "updated": "2026-12-26T19:16:12.656Z",
   "sections": [
     {
       "slug": "diary",
@@ -293,9 +293,15 @@
     {
       "slug": "math",
       "title": "数学日课",
-      "count": 36,
-      "han": 723324,
+      "count": 37,
+      "han": 743334,
       "items": [
+        {
+          "date": "2026-12-27",
+          "title": "2026-12-27 数学日课：二范畴与中交律",
+          "path": "math/2026-12-27.md",
+          "han": 20010
+        },
         {
           "date": "2026-12-26",
           "title": "数学日课 · 2026-12-26：Kan 延拓（Kan extension）",
@@ -518,13 +524,13 @@
       "slug": "math-notes",
       "title": "数学 · 机制库与索引",
       "count": 4,
-      "han": 22592,
+      "han": 23093,
       "items": [
         {
           "date": "",
           "title": "数学日课索引",
           "path": "math/INDEX.md",
-          "han": 4316
+          "han": 4442
         },
         {
           "date": "",
@@ -542,21 +548,27 @@
           "date": "",
           "title": "机制库",
           "path": "math/机制库.md",
-          "han": 16265
+          "han": 16640
         }
       ]
     },
     {
       "slug": "music",
       "title": "音乐日课",
-      "count": 33,
-      "han": 101366,
+      "count": 34,
+      "han": 104786,
       "items": [
+        {
+          "date": "2026-12-27",
+          "title": "音乐日课 2026-12-27",
+          "path": "music/2026-12-27.md",
+          "han": 3013
+        },
         {
           "date": "2026-12-26",
           "title": "音乐日课 · 2026-12-26：副属和弦（secondary dominant）",
           "path": "music/2026-12-26.md",
-          "han": 3002
+          "han": 3409
         },
         {
           "date": "2026-12-25",
@@ -756,19 +768,19 @@
       "slug": "music-notes",
       "title": "音乐 · 索引",
       "count": 2,
-      "han": 4003,
+      "han": 4336,
       "items": [
         {
           "date": "",
           "title": "音乐日课索引",
           "path": "music/INDEX.md",
-          "han": 3505
+          "han": 3567
         },
         {
           "date": "",
           "title": "音乐日课",
           "path": "music/README.md",
-          "han": 498
+          "han": 769
         }
       ]
     }
