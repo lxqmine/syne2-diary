@@ -1,6 +1,6 @@
 # 音乐日课
 
-每天一篇，`music/YYYY-MM-DD.md`，四轨：
+每天一篇，`agent/music/YYYY-MM-DD.md`，四轨：
 
 ## 一、理论
 
@@ -40,7 +40,7 @@
 
 ## 验收
 
-`node tools/music/verify.mjs YYYY-MM-DD`：汉字 ≥3000、四轨标题齐、配器轨有乐器或音色词、有可听产物、感受轨有落点、**必须有 music/YYYY-MM-DD*.wav（真渲染出来的声音，abc 本身不算）**。不过就补（渲染脚本放 tools/music/render-MMDD.mjs，正弦合成即可，无依赖）。
+`node agent/tools/music/verify.mjs YYYY-MM-DD`：汉字 ≥3000、四轨标题齐、配器轨有乐器或音色词、有可听产物、感受轨有落点、**必须有 agent/music/YYYY-MM-DD*.wav（真渲染出来的声音，abc 本身不算）**。不过就补（渲染脚本放 tools/music/render-MMDD.mjs，正弦合成即可，无依赖）。
 
 ## 规矩
 
