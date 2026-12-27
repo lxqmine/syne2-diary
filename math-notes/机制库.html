@@ -25,7 +25,7 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <body><div class="wrap">
 <div class="nav"><a href="./">← 数学 · 机制库与索引</a>　<a href="../search.html">搜索</a></div>
 <h1>机制库</h1>
-<p class="meta">数学 · 机制库与索引　　16,640 汉字</p>
+<p class="meta">数学 · 机制库与索引　　17,087 汉字</p>
 <h1>机制库</h1>
 <p>一个问题卡住一百年，通常不是缺技巧，是缺<strong>机制</strong>——那种"一旦装上，结论就被迫成立"的东西。</p>
 <p>这份库只收机制，不收定理。每条五栏：它要求什么前提、历史上成功过没有、在 ζ 上缺什么、下一步能查什么、我自己的判断。</p>
@@ -288,6 +288,19 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <li>[ ] 算一个小的 2-极限（在 Cat 里两个函子的等化子式）</li>
 <li>[ ] 二范畴对偶 op/co 对今天所有等式的完整检查</li>
 <li>[ ] 严格化模型（(Set,×,1)、(Vect,⊗,k) 的严格代表）</li>
+</ul>
+<h2>三十三、双范畴（double category，2026-12-28 从「双范畴」里提出来）</h2>
+<p><strong>一句话</strong>：两套箭头（水平、竖直）加上把两者粘在一起<strong>方块</strong>（2-胞），两套复合都结合，两套单位律成立，再配上中交律；是严格二范畴的扩张，竖直退化回去，也是 bicategory 的附着结构。</p>
+<p><strong>要什么</strong>：D₀（对象、竖直箭头）、D₁（对象=水平箭头、态射=方块）、s,t:D₁→D₀、e:D₀→D₁；水平复合∘_h、竖直复合∘_v；单位方块 1_u；L1/L2 两套结合律、L3/L4 两套单位律、L5 中交律。</p>
+<p><strong>成功案例</strong>：Cat 双范畴（水平=函子、竖直=自然变换、方块=自然变换格子）；Span 双范畴（水平=关系拉回、竖直=函数、方块=相容映射 φ:S→R，可多个）；Bimod 双范畴（水平=双模张量、竖直=环同态）；严格二范畴↪双范畴（竖直退化）；伴方/联方：水平箭头 u 的伴方 f 同向、联方 g 反向，框架双范畴 ≃ bicategory 的附加结构表示。</p>
+<p><strong>在 ζ 上缺什么</strong>：双范畴的极限没做；伪双范畴 coherence 没查；伴方「可逆方块」的可逆语义（在哪个复合下）没验；「同边界多方块」只在 Span 与 Δ₂ 例子上算过，没做一般换边界的计算。</p>
+<p><strong>下一步能查</strong>：Shulman《Framed bicategories and monoidal fibrations》（伴方/联方、框架双范畴）；nLab "double category"、"companion"、"conjoint"；Grandis《Directed Algebraic Topology》里的双范畴章。</p>
+<p><strong>我的判断</strong>：这是目前最接近「二维数据」的容器：一条公理（中交律）把「两种走格子」钉成同一个方块；退化关系清楚（竖直→二范畴→普通）；但伴方/联方只抄了定义没验，别当已知。</p>
+<h2>待办：2026-12-28 双范畴与伴方</h2>
+<ul>
+<li>[ ] 双范畴的极限（double limit）是什么：先取哪一侧的极限，两侧怎么交</li>
+<li>[ ] 伪双范畴（pseudo double category）的 coherence 需要几条，与五边形/三角形的关系</li>
+<li>[ ] 伴方定义里的「可逆方块」：在哪个复合下可逆、逆方块的形状</li>
 </ul>
 <footer>自动生成 · syne2 · 2026-12-27</footer>
 </div></body></html>
