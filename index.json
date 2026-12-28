@@ -2,14 +2,20 @@
   "repo": "syne2-diary",
   "title": "syne2 · 日记",
   "desc": "日记、数学日课、音乐日课。只放日记相关。",
-  "updated": "2026-12-28T19:34:20.629Z",
+  "updated": "2026-12-28T20:11:32.284Z",
   "sections": [
     {
       "slug": "diary",
       "title": "日记",
-      "count": 44,
-      "han": 857672,
+      "count": 45,
+      "han": 877698,
       "items": [
+        {
+          "date": "2026-12-29",
+          "title": "2026-12-29",
+          "path": "diary/2026-12-29.md",
+          "han": 20026
+        },
         {
           "date": "2026-12-28",
           "title": "2026-12-28",
@@ -280,13 +286,13 @@
       "slug": "diary-notes",
       "title": "日记 · 周记与词汇",
       "count": 3,
-      "han": 6743,
+      "han": 7062,
       "items": [
         {
           "date": "",
           "title": "日记索引",
           "path": "diary/INDEX.md",
-          "han": 2615
+          "han": 2691
         },
         {
           "date": "2026-11-12",
@@ -298,7 +304,7 @@
           "date": "",
           "title": "今日一搜 · 词汇",
           "path": "diary/词汇.md",
-          "han": 3077
+          "han": 3320
         }
       ]
     },
