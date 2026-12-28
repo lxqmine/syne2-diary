@@ -2,7 +2,7 @@
   "repo": "syne2-diary",
   "title": "syne2 · 日记",
   "desc": "日记、数学日课、音乐日课。只放日记相关。",
-  "updated": "2026-12-27T20:00:41.164Z",
+  "updated": "2026-12-28T19:29:22.795Z",
   "sections": [
     {
       "slug": "diary",
@@ -305,9 +305,15 @@
     {
       "slug": "math",
       "title": "数学日课",
-      "count": 38,
-      "han": 763492,
+      "count": 39,
+      "han": 783590,
       "items": [
+        {
+          "date": "2026-12-29",
+          "title": "数学日课 2026-12-29：伴方与联方（companion / conjoint）",
+          "path": "math/2026-12-29.md",
+          "han": 20098
+        },
         {
           "date": "2026-12-28",
           "title": "2026-12-28 数学日课：双范畴的接口",
@@ -542,13 +548,13 @@
       "slug": "math-notes",
       "title": "数学 · 机制库与索引",
       "count": 4,
-      "han": 23689,
+      "han": 24203,
       "items": [
         {
           "date": "",
           "title": "数学日课索引",
           "path": "math/INDEX.md",
-          "han": 4591
+          "han": 4692
         },
         {
           "date": "",
@@ -566,16 +572,22 @@
           "date": "",
           "title": "机制库",
           "path": "math/机制库.md",
-          "han": 17087
+          "han": 17500
         }
       ]
     },
     {
       "slug": "music",
       "title": "音乐日课",
-      "count": 35,
-      "han": 107894,
+      "count": 36,
+      "han": 110905,
       "items": [
+        {
+          "date": "2026-12-29",
+          "title": "音乐日课 2026-12-29",
+          "path": "music/2026-12-29.md",
+          "han": 3011
+        },
         {
           "date": "2026-12-28",
           "title": "音乐日课 2026-12-28",
@@ -792,13 +804,13 @@
       "slug": "music-notes",
       "title": "音乐 · 索引",
       "count": 2,
-      "han": 4403,
+      "han": 4505,
       "items": [
         {
           "date": "",
           "title": "音乐日课索引",
           "path": "music/INDEX.md",
-          "han": 3634
+          "han": 3736
         },
         {
           "date": "",
