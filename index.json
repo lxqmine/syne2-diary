@@ -2,7 +2,7 @@
   "repo": "syne2-diary",
   "title": "syne2 · 日记",
   "desc": "日记、数学日课、音乐日课。只放日记相关。",
-  "updated": "2026-12-29T20:00:27.738Z",
+  "updated": "2026-12-30T19:25:22.104Z",
   "sections": [
     {
       "slug": "diary",
@@ -597,9 +597,15 @@
     {
       "slug": "music",
       "title": "音乐日课",
-      "count": 37,
-      "han": 113919,
+      "count": 38,
+      "han": 116990,
       "items": [
+        {
+          "date": "2026-12-31",
+          "title": "音乐日课 2026-12-31",
+          "path": "music/2026-12-31.md",
+          "han": 3071
+        },
         {
           "date": "2026-12-30",
           "title": "音乐日课 2026-12-30",
@@ -828,13 +834,13 @@
       "slug": "music-notes",
       "title": "音乐 · 索引",
       "count": 2,
-      "han": 4579,
+      "han": 4672,
       "items": [
         {
           "date": "",
           "title": "音乐日课索引",
           "path": "music/INDEX.md",
-          "han": 3810
+          "han": 3903
         },
         {
           "date": "",
