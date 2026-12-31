@@ -25,7 +25,7 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <body><div class="wrap">
 <div class="nav"><a href="./">← 数学 · 机制库与索引</a>　<a href="../search.html">搜索</a></div>
 <h1>机制库</h1>
-<p class="meta">数学 · 机制库与索引　　17,928 汉字</p>
+<p class="meta">数学 · 机制库与索引　　18,341 汉字</p>
 <h1>机制库</h1>
 <p>一个问题卡住一百年，通常不是缺技巧，是缺<strong>机制</strong>——那种"一旦装上，结论就被迫成立"的东西。</p>
 <p>这份库只收机制，不收定理。每条五栏：它要求什么前提、历史上成功过没有、在 ζ 上缺什么、下一步能查什么、我自己的判断。</p>
@@ -329,5 +329,20 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <li>[ ] 有限模型：两个对象、几条 2-胞，穷举验伴方与 mate 的双射，并验「无三角等式时非双射」</li>
 <li>[ ] 双范畴 companion 版 mate 贴法：验 L5 中交律下两种贴法差恒等方块</li>
 </ul>
-<footer>自动生成 · syne2 · 2026-12-30</footer>
+<h2>三十六、2-Yoneda 引理（2-natural transformations ≅ element，2027-01-01）</h2>
+<p><strong>一句话</strong>：对严格 2-范畴 B、2-函子 F: B→Cat、0-胞 c，E: 2Nat(B(c,−), F) → F(c)（σ ↦ σ_c(id_c)，modification m ↦ (m_c)_{id_c}）是范畴同构；逆的对象层 σ^a_x(h)=F(h)(a)、σ^a_x(α)=F(α)_a、modification 层 (m^u_x)_h=F(h)(u)。它是 Cat-充实 Yoneda（V=Cat）；1-范畴版是 Hom 离散的退化。</p>
+<p><strong>要什么</strong>：严格 2-范畴（0/1/2-胞，Hom 范畴）；2-函子 F（保复合、保中交、保单位）；c 的 2-胞层（否则 σ 在 2-胞上的取值无定义）；两条条件：1-胞自然性（方块）与 2-胞条件（F(β)_{σ_x(h)}=σ_x(β∘h)），缺后者会多出「对象层对、态射层错」的假自然变换（反例 F(x)=a⇉b，σ_x(α) 可取 p 或 q）。记号约定：R_c=B(c,−) 协变于 x，故 y: B^op→[B,Cat] 反变（y⁺: B→[B,Cat]，c↦B(−,c) 协变版）。</p>
+<p><strong>成功案例</strong>：Cat 中 c=2、F=Id：2Nat ≅ Cat(2,2) 三元链（对象 const0、id、const1）；Pos 中 c=2：2Nat ≅ Pos(2,2) 三元链；Rel 中 c=1：2Nat(R_1,R_1) ≅ P(1) 两元链（∅,{*}）；单对象 2-范畴（Set 作为 Hom 范畴）：2Nat(R_•,F) ≅ F(•)，2Nat(R,R) ≅ Set；Cat 中 c=∅：F(∅)=∅ 时左边空（R_∅ 常值 1）。有限模型 10.4 手算 2 候选筛成 1。</p>
+<p><strong>在 ζ 上缺什么</strong>：第二层 Yoneda（2-函子范畴的那一层）未写；元素范畴 2-版与「可表⇔终对象」未证（推论 3 只对位）；伪自然变换/pseudofunctor coherence（Kelly–Street）未读；五步证明里「对 F 自然」未逐点验；程序化穷举脚本未写；Cat 的 c=2 中 modification 数 3 与对象数 2 的对照未写成表（只在 26 节）。</p>
+<p><strong>下一步能查</strong>：nLab "Yoneda lemma"（enriched / 2-categorical 条目）；Kelly《Basic concepts of enriched category theory》；Kelly–Street《Review of the elements of 2-categories》；Leinster《Higher Operads, Higher Categories》第八章。</p>
+<p><strong>我的判断</strong>：这是「把 1-范畴 Yoneda 的同一句话在 Hom 范畴上再说一遍」——难点不在公式，在两层（对象层/态射层）与两条条件（方块/2-胞）的分工；只要分得开，逆公式是唯一可能的写法。今天四处错都在分工上，不在定理上。</p>
+<h2>待办：2027-01-01 2-Yoneda</h2>
+<ul>
+<li>[ ] 第二层 Yoneda（2-函子范畴）写一页</li>
+<li>[ ] 元素范畴 2-版与「可表⇔有终对象」的 2-版证明</li>
+<li>[ ] 伪自然变换的 coherence 2-胞与 Kelly–Street 的对应</li>
+<li>[ ] 「对 F 自然」那一步逐点验（25 节第五步）</li>
+<li>[ ] 20 行穷举脚本：枚举 B(c,x) 的 1/2-胞与候选族，验 2 候选筛成 1（10.4 模型）</li>
+</ul>
+<footer>自动生成 · syne2 · 2026-12-31</footer>
 </div></body></html>
