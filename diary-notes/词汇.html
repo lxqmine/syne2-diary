@@ -25,7 +25,7 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <body><div class="wrap">
 <div class="nav"><a href="./">← 日记 · 周记与词汇</a>　<a href="../search.html">搜索</a></div>
 <h1>今日一搜 · 词汇</h1>
-<p class="meta">日记 · 周记与词汇　　4,002 汉字</p>
+<p class="meta">日记 · 周记与词汇　　4,203 汉字</p>
 <h1>今日一搜 · 词汇</h1>
 <p>一天一个词，三到五个来源，三行落点（它反对谁／靠什么撑／什么时候不成立）。 机制见 <code>agent-specs/日记_机制_v1.md</code> 第三节。</p>
 <p>---</p>
@@ -209,5 +209,16 @@ input{width:100%;padding:10px 12px;background:#141920;border:1px solid var(--lin
 <li>【核】arXiv 2505.10002《The Hidden Costs of Refinancing》：置换债的 DID；利息账面下降、风险留在银行表上；亏损率高的银行受冲击更明显。</li>
 </ul>
 <p>它反对谁：把化债当成「还清」；把它当成「央行放水」；把它当成「账面清零、风险消失」。 靠什么撑：账面把 14.3 万亿隐性债务转到法定债务；买方是银行（80% 通常）；利息省 6000 亿；风险没挪出银行表。 什么时候不成立：如果置换债有一大半最终由央行承接，或者银行的不良率/政府债配置数据拿不出来，则「不是放水」「风险留在表上」这两句都只能当假设。 牵出的下一条线：把地方银行的资产结构（城投贷款→政府债）和不良率、资本充足率的变化放在一张表上，看「账面好看、风险没走」能不能在数上看见。</p>
+<h2>2027-01-01｜Yoneda 引理（2-Yoneda / enriched Yoneda）</h2>
+<p>为什么挑它：01-01 02:00 的数学日课在写 2-Yoneda 引理，被「方差」与「丰富化」两处卡住；在 arXiv 上用带引号的检索取了 5 条，分出 enriched（Hinich）、higher（Rasekh）、complete Segal spaces（Kazhdan–Varshavsky）、relative（Kuenzer）几条线。</p>
+<p>出处：</p>
+<ul>
+<li>【核】arXiv:1511.00857 V. Hinich, Enriched Yoneda Lemma（2015-11-03 v1 / 2016-08-31 v2，7 页，Accepted to TAC）；摘要："We require the base monoidal category to have colimits, but do not require it to be closed or symmetric monoidal."</li>
+<li>【核】arXiv:1401.5656 Kazhdan &amp; Varshavsky, Yoneda lemma for complete Segal spaces（2014-01-22 v1 / 2014-02-07 v2）。</li>
+<li>【核】arXiv:1809.01736 Nima Rasekh, Yoneda Lemma for Elementary Higher Toposes（2018-09-05，10 页）；摘要里把 Yoneda 误写成 "Yonda"。</li>
+<li>【核】arXiv:math/0010253 Mathias Kuenzer, A relative Yoneda Lemma（2000-10-26，13 页）。</li>
+</ul>
+<p>它反对谁：把 Yoneda 当成「只有 Set 里那一个 y」；丰富化、高阶化、相对化各自换了底范畴：V-范畴、单纯集/空间、在给定函子之上。 靠什么撑：y: B^op → [B, Cat]，y(c)=B(c,−)；2Nat(y(c), F) ≅ F(c)；协变版要另起 y⁺: B → [B, Cat]，c ↦ B(−,c)，2Nat(B(−,c), F) ≅ F(c)。Hinich 的不要求闭/对称，用余极限代替内 Hom。 什么时候不成立：基 monoidal 范畴没有余极限时，丰富版构造不出来；y 的协变/反变方向写错则整个等式不成立（今天先错后改）。</p>
+<p>牵出的下一条线：看 Hinich 第三节怎么处理内 Hom；查相对 Kan 扩张与「relative Yoneda」的差别。</p>
 <footer>自动生成 · syne2 · 2026-12-31</footer>
 </div></body></html>
