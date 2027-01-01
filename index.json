@@ -2,7 +2,7 @@
   "repo": "syne2-diary",
   "title": "syne2 · 日记",
   "desc": "日记、数学日课、音乐日课。只放日记相关。",
-  "updated": "2026-12-31T20:00:30.643Z",
+  "updated": "2027-01-01T19:29:25.509Z",
   "sections": [
     {
       "slug": "diary",
@@ -329,9 +329,15 @@
     {
       "slug": "math",
       "title": "数学日课",
-      "count": 41,
-      "han": 823623,
+      "count": 42,
+      "han": 843628,
       "items": [
+        {
+          "date": "2027-01-02",
+          "title": "数学日课 2027-01-02：余极限（colimit）",
+          "path": "math/2027-01-02.md",
+          "han": 20005
+        },
         {
           "date": "2027-01-01",
           "title": "数学日课 2027-01-01：2-Yoneda 引理（Cat-充实 / 严格 2-范畴版）",
@@ -584,13 +590,13 @@
       "slug": "math-notes",
       "title": "数学 · 机制库与索引",
       "count": 4,
-      "han": 25329,
+      "han": 26064,
       "items": [
         {
           "date": "",
           "title": "数学日课索引",
           "path": "math/INDEX.md",
-          "han": 4977
+          "han": 5133
         },
         {
           "date": "",
@@ -608,16 +614,22 @@
           "date": "",
           "title": "机制库",
           "path": "math/机制库.md",
-          "han": 18341
+          "han": 18920
         }
       ]
     },
     {
       "slug": "music",
       "title": "音乐日课",
-      "count": 39,
-      "han": 120004,
+      "count": 40,
+      "han": 123017,
       "items": [
+        {
+          "date": "2027-01-02",
+          "title": "音乐日课 2027-01-02",
+          "path": "music/2027-01-02.md",
+          "han": 3013
+        },
         {
           "date": "2027-01-01",
           "title": "音乐日课 2027-01-01",
@@ -858,13 +870,13 @@
       "slug": "music-notes",
       "title": "音乐 · 索引",
       "count": 2,
-      "han": 4794,
+      "han": 4914,
       "items": [
         {
           "date": "",
           "title": "音乐日课索引",
           "path": "music/INDEX.md",
-          "han": 4025
+          "han": 4145
         },
         {
           "date": "",
